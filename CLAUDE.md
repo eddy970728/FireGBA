@@ -5,7 +5,7 @@ Proyecto personal de Eddy: emulador GBA en HTML/JS para móvil, pensado para Fir
 ## Flujo
 
 - Editar `src/app.html` (nunca `dist/` a mano) y ejecutar `python3 tools/build.py`.
-- Web app: `web/` (manifiesto, iconos, `sw.js` con `__BUILD__` que `build.py` sustituye por un hash). Se publica en GitHub Pages (https://eddy970728.github.io/firegba/) con `.github/workflows/pages.yml` en cada push a `main`.
+- Web app: `web/` (manifiesto, iconos, `sw.js` con `__BUILD__` que `build.py` sustituye por un hash). Se publica en GitHub Pages (https://eddy970728.github.io/firegba/) desde la rama `gh-pages`, que `.github/workflows/pages.yml` regenera en cada push a `main`.
 - `dist/index.html` también se publica como artifact de claude.ai «FireGBA» (slug `413cd5ba-ad43-4777-a8e6-dfae5a610eab`); ahí no hay service worker ni instalación (la vista de Claude los bloquea).
 - El repositorio es público: **nunca** subir ROMs ni partidas (`.gitignore` los excluye).
 - Probar con la ROM real (ver README, `tests/`): los toques se simulan con el ratón sobre el canvas, igual que en el móvil.

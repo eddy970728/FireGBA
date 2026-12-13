@@ -21,7 +21,7 @@ La ROM no se incluye. Cada persona carga su propia copia desde el teléfono y nu
 
 ## Usarlo como app en el móvil
 
-FireGBA se publica en **https://eddy970728.github.io/firegba/** (GitHub Pages, se actualiza solo con cada cambio en `main`).
+FireGBA se publica en **https://eddy970728.github.io/firegba/** (GitHub Pages desde la rama `gh-pages`, que el workflow actualiza con cada cambio en `main`).
 
 - **iPhone:** ábrelo en Safari → Compartir → «Añadir a pantalla de inicio». Desde ese icono se abre a pantalla completa.
 - **Android:** en Chrome aparece el botón «Instalar FireGBA» (o menú ⋮ → «Instalar aplicación»).
