@@ -27,5 +27,5 @@ Proyecto personal de Eddy: emulador GBA en HTML/JS para móvil, pensado para Fir
 - Al restaurar un estado hay que reprogramar los tiempos del sonido al ciclo actual; si no, `audio.updateTimers` entra en recursión y el emulador se cuelga.
 - GBA.js añade propiedades enumerables a `Object.prototype`: no usar `for…in` sobre objetos (usar `Object.keys`).
 - El sonido mejorado sustituye `audio.audioProcess` (interpolación + control de búfer) y redirige `jsAudio.connect` a un filtro paso bajo; la música remasterizada usa el mismo `AudioContext`, así que se pausa sola con el juego y el avance rápido.
-- Las pistas remasterizadas se guardan en IndexedDB (`music-index` y `music-<clave>`), nunca en el repositorio.
+- Las pistas remasterizadas se guardan en IndexedDB (`music-index` y `music-<audio>`), nunca en el repositorio (son de otra persona y el repo es público). Varias canciones pueden compartir un audio (`audio`); se cargan sueltas o en un .zip con `firegba-musica.json` (ver `docs/musica.md` y `data/firegba-musica.json`). El bucle se hace con dos fuentes y un fundido cruzado de 0,6 s (`scheduleLoop`).
 - La pila de toques vive en `autoStep()` (fases `move`, `target`, `probe`, `menu`, `press`) y se ejecuta fotograma a fotograma.

@@ -4,6 +4,15 @@
 *.sav
 *.ss*
 
+# Ni audios de música (las pistas remasterizadas son de otra persona)
+*.m4a
+*.mp3
+*.ogg
+*.opus
+*.wav
+*.flac
+*.aac
+
 # Salidas de las pruebas
 tests/out/
 tests/cmd.py

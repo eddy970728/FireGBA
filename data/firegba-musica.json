@@ -1,0 +1,352 @@
+{
+ "version": 1,
+ "name": "Fire Emblem 8 Remastered",
+ "note": "Audios propios del usuario, solo para uso personal. Bucles detectados automáticamente; gain normaliza a -16 LUFS.",
+ "tracks": [
+  {
+   "file": "0x02 Main Theme.m4a",
+   "title": "Main Theme",
+   "ids": [
+    2,
+    67
+   ],
+   "loop": {
+    "start": 0.6,
+    "end": 173.6
+   },
+   "gain": 0.631
+  },
+  {
+   "file": "0x03 Prologue.m4a",
+   "title": "Prologue",
+   "ids": [
+    3
+   ],
+   "loop": {
+    "start": 11.56,
+    "end": 69.16
+   },
+   "gain": 0.624
+  },
+  {
+   "file": "0x04 The Beginning.m4a",
+   "title": "The Beginning",
+   "ids": [
+    4
+   ],
+   "loop": {
+    "start": 3.0,
+    "end": 114.11
+   },
+   "gain": 0.603
+  },
+  {
+   "file": "0x05 Treasured Memories.m4a",
+   "title": "Treasured Memories",
+   "ids": [
+    5
+   ],
+   "loop": {
+    "start": 20.008,
+    "end": 133.213
+   },
+   "gain": 0.646
+  },
+  {
+   "file": "0x06 Grim Journey.m4a",
+   "title": "Grim Journey",
+   "ids": [
+    6
+   ],
+   "loop": {
+    "start": 3.0,
+    "end": 73.71
+   },
+   "gain": 0.569
+  },
+  {
+   "file": "0x07 Ties of Friendship.m4a",
+   "title": "Ties of Friendship",
+   "ids": [
+    7
+   ],
+   "loop": {
+    "start": 2.664,
+    "end": 64.539
+   },
+   "gain": 0.569
+  },
+  {
+   "file": "0x08 Ray of Hope.m4a",
+   "title": "Ray of Hope",
+   "ids": [
+    8
+   ],
+   "loop": {
+    "start": 13.544,
+    "end": 65.909
+   },
+   "gain": 0.394
+  },
+  {
+   "file": "0x09 Distant Roads.m4a",
+   "title": "Distant Roads",
+   "ids": [
+    9
+   ],
+   "loop": {
+    "start": 3.24,
+    "end": 107.24
+   },
+   "gain": 0.589
+  },
+  {
+   "file": "0x0A Rise Above.m4a",
+   "title": "Rise Above",
+   "ids": [
+    10
+   ],
+   "loop": {
+    "start": 2.856,
+    "end": 91.381
+   },
+   "gain": 0.556
+  },
+  {
+   "file": "0x0B Follow Me.m4a",
+   "title": "Follow Me",
+   "ids": [
+    11
+   ],
+   "loop": {
+    "start": 2.536,
+    "end": 86.536
+   },
+   "gain": 0.603
+  },
+  {
+   "file": "0x0C Determination.m4a",
+   "title": "Determination",
+   "ids": [
+    12
+   ],
+   "loop": {
+    "start": 2.728,
+    "end": 77.728
+   },
+   "gain": 0.49
+  },
+  {
+   "file": "0x0D Truth Despair and Hope.m4a",
+   "title": "Truth, Despair and Hope",
+   "ids": [
+    13
+   ],
+   "loop": {
+    "start": 3.0,
+    "end": 98.24
+   },
+   "gain": 0.462
+  },
+  {
+   "file": "0x0E Land of Promise.m4a",
+   "title": "Land of Promise",
+   "ids": [
+    14
+   ],
+   "loop": {
+    "start": 4.52,
+    "end": 75.43
+   },
+   "gain": 0.646
+  },
+  {
+   "file": "0x0F Binding Vow.m4a",
+   "title": "Binding Vow",
+   "ids": [
+    15
+   ],
+   "loop": {
+    "start": 2.92,
+    "end": 64.99
+   },
+   "gain": 0.427
+  },
+  {
+   "file": "0x10 Grasp at Victory.m4a",
+   "title": "Grasp at Victory",
+   "ids": [
+    16
+   ],
+   "loop": {
+    "start": 2.984,
+    "end": 42.359
+   },
+   "gain": 0.638
+  },
+  {
+   "file": "0x12 Confront the Past.m4a",
+   "title": "Confront the Past",
+   "ids": [
+    18
+   ],
+   "loop": {
+    "start": 2.664,
+    "end": 83.019
+   },
+   "gain": 0.631
+  },
+  {
+   "file": "0x11 Shadows Approach.m4a",
+   "title": "Shadows Approach",
+   "ids": [
+    17
+   ],
+   "loop": {
+    "start": 2.856,
+    "end": 95.486
+   },
+   "gain": 0.617
+  },
+  {
+   "file": "0x13 Shadow of the Enemy.m4a",
+   "title": "Shadow of the Enemy",
+   "ids": [
+    19
+   ],
+   "loop": {
+    "start": 3.0,
+    "end": 94.64
+   },
+   "gain": 0.479
+  },
+  {
+   "file": "0x14 Assault.m4a",
+   "title": "Assault",
+   "ids": [
+    20
+   ],
+   "loop": {
+    "start": 11.368,
+    "end": 79.293
+   },
+   "gain": 0.525
+  },
+  {
+   "file": "0x15 From the Darkness.m4a",
+   "title": "From the Darkness",
+   "ids": [
+    21
+   ],
+   "loop": {
+    "start": 9.704,
+    "end": 70.929
+   },
+   "gain": 0.398
+  },
+  {
+   "file": "0x16 Twisted Shadows A.m4a",
+   "title": "Twisted Shadows (A)",
+   "ids": [
+    22
+   ],
+   "loop": {
+    "start": 2.92,
+    "end": 74.92
+   },
+   "gain": 0.484
+  },
+  {
+   "file": "0x17 Twisted Shadows B.m4a",
+   "title": "Twisted Shadows (B)",
+   "ids": [
+    23
+   ],
+   "loop": {
+    "start": 2.856,
+    "end": 75.236
+   },
+   "gain": 0.724
+  },
+  {
+   "file": "0x18 Envoy from the Dark.m4a",
+   "title": "Envoy from the Dark",
+   "ids": [
+    24
+   ],
+   "loop": {
+    "start": 2.728,
+    "end": 84.083
+   },
+   "gain": 0.556
+  },
+  {
+   "file": "0x19 Attack.m4a",
+   "title": "Attack",
+   "ids": [
+    25
+   ],
+   "loop": {
+    "start": 2.856,
+    "end": 26.271
+   },
+   "gain": 0.569
+  },
+  {
+   "file": "0x1A Defense.m4a",
+   "title": "Defense",
+   "ids": [
+    26
+   ],
+   "loop": {
+    "start": 2.728,
+    "end": 29.393
+   },
+   "gain": 0.537
+  },
+  {
+   "file": "0x1B The Battle Must Be Won.m4a",
+   "title": "The Battle Must Be Won",
+   "ids": [
+    27
+   ],
+   "loop": {
+    "start": 6.056,
+    "end": 28.301
+   },
+   "gain": 0.562
+  },
+  {
+   "file": "0x1C Powerful Foe.m4a",
+   "title": "Powerful Foe",
+   "ids": [
+    28
+   ],
+   "loop": {
+    "start": 3.432,
+    "end": 25.652
+   },
+   "gain": 0.403
+  },
+  {
+   "file": "extra The Battle Must Be Won II.m4a",
+   "title": "The Battle Must Be Won II (extra)",
+   "ids": [],
+   "loop": {
+    "start": 6.248,
+    "end": 28.493
+   },
+   "gain": 0.519
+  },
+  {
+   "file": "extra Powerful Foe Finale.m4a",
+   "title": "Powerful Foe Finale (extra)",
+   "ids": [],
+   "loop": {
+    "start": 3.176,
+    "end": 25.396
+   },
+   "gain": 0.389
+  }
+ ]
+}
