@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: pages
+  group: firegba-publicar
   cancel-in-progress: true
 
 jobs:
