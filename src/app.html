@@ -118,6 +118,7 @@ canvas{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated;image
 textarea{width:100%;height:80px;margin-top:8px;border-radius:10px;border:1px solid #2a4590;background:#070d1f;color:var(--ink);font:13px/1.4 ui-monospace,monospace;padding:8px}
 .slot{display:flex;align-items:center;gap:10px;margin-bottom:8px}.slot img,.slot .noimg{width:60px;height:40px;border-radius:4px;background:#070d1f;image-rendering:pixelated}.slot .sl{flex:1;display:flex;flex-direction:column;line-height:1.25}.slot small{color:var(--dim)}.slot button{min-height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--key);font-weight:600}.slot button:disabled{opacity:.4}
 .tip{font-size:14px;color:var(--dim);margin:14px 0 0}
+.mus{display:flex;align-items:center;gap:8px;margin-top:8px}.mus .mn{flex:1;font-size:13px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mus select{max-width:46%;min-height:40px;border-radius:10px;border:0;background:var(--key);color:var(--ink);font:inherit;font-size:13px;padding:0 6px}.mus button{min-height:40px;min-width:40px;border:0;border-radius:10px;background:var(--key)}
 #toast{position:fixed;left:50%;bottom:28%;transform:translateX(-50%);z-index:40;background:#000c;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:88vw;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.show{opacity:1}
 </style>
@@ -128,6 +129,14 @@ textarea{width:100%;height:80px;margin-top:8px;border-radius:10px;border:1px sol
  <div class="seg" id="ffSeg"><button data-v="2">x2</button><button data-v="3">x3</button><button data-v="4">x4</button></div>
  <h4>Sonido</h4>
  <div class="seg" id="sndSeg"><button data-v="1">Activado</button><button data-v="0">Silencio</button></div>
+ <h4>Calidad del sonido</h4>
+ <div class="seg" id="hqSeg"><button data-v="1">Mejorado</button><button data-v="0">Original</button></div>
+ <h4>Música remasterizada</h4>
+ <div class="seg" id="remSeg"><button data-v="1">Activada</button><button data-v="0">Original del juego</button></div>
+ <div class="row" style="margin-top:8px"><button id="musAdd">Añadir pistas</button><button id="musClear">Borrar todas</button></div>
+ <input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.aac,.ogg,.opus,.wav,.flac" multiple hidden>
+ <div id="musList"></div>
+ <p class="tip" style="margin-top:6px">Las pistas suenan en lugar de la canción original con el mismo nombre (por ejemplo «Lyon.mp3»). Si alguna se asigna mal, cámbiala en su lista. Las que no tengas siguen sonando con la música del juego.</p>
  <h4>Avance rápido automático en la fase enemiga</h4>
  <div class="seg" id="afSeg"><button data-v="1">Activado</button><button data-v="0">Desactivado</button></div>
  <h4>Panel de turno y oro</h4>
@@ -211,7 +220,7 @@ function tick(t){
  acc+=dt/1000*frameRate();
  let n=Math.floor(acc);acc-=n;
  if(n>ffSpeed*2){n=ffSpeed*2}
- try{for(let i=0;i<n;i++){autoStep();gba.advanceFrame()}if(dbgOn)showDbg();if(++ticks%10===0)showInfo()}
+ try{for(let i=0;i<n;i++){autoStep();gba.advanceFrame()}if(n)musicFrame();if(dbgOn)showDbg();if(++ticks%10===0)showInfo()}
  catch(e){console.error(e);pause();toast('El emulador se detuvo por un error. Prueba Reiniciar en el menú.',6000)}
 }
 function applyAudio(){const c=gba&&gba.audio&&gba.audio.context;if(!c)return;if(running&&sound&&!fastNow)c.resume().catch(()=>{});else c.suspend().catch(()=>{})}
@@ -260,7 +269,7 @@ function targetTile(){const o=gba.video.renderPath.oam.objs;let x0=999,x1=-1,y0=
 function mapOk(m){return m.mapW>0&&m.mapH>0&&m.mapW<=64&&m.mapH<=64}
 let dbgOn=store.get('dbg',false),tapOn=store.get('tap',true),autoFF=store.get('autoff',false),infoOn=store.get('info',true);
 const dbgEl=$('dbg'),infoEl=$('info');
-function showDbg(){const m=mem(),q=play();dbgEl.textContent='Cursor '+m.curX+','+m.curY+'  Cámara '+m.camX+','+m.camY+'  Mapa '+m.mapW+'×'+m.mapH+'\nCursor px '+m.dispX+','+m.dispY+'  Fase '+q.phase+'  Turno '+q.turn+'  Cap '+q.chapter+'\nMano '+(hand?('tile '+hand.tile+' y '+(handNow()||{}).y):'—')+(auto?'  ['+auto.phase+']':'')}
+function showDbg(){const m=mem(),q=play();dbgEl.textContent='Cursor '+m.curX+','+m.curY+'  Cámara '+m.camX+','+m.camY+'  Mapa '+m.mapW+'×'+m.mapH+'\nCursor px '+m.dispX+','+m.dispY+'  Fase '+q.phase+'  Turno '+q.turn+'  Cap '+q.chapter+'\nMano '+(hand?('tile '+hand.tile+' y '+(handNow()||{}).y):'—')+(auto?'  ['+auto.phase+']':'')+'\nCanción 0x'+ew().getUint16((0x02024E5C+4)&0x3FFFF,true).toString(16).toUpperCase()+(r8(0x02024E5C+6)?' (sonando)':'')+(mus.cur?'  remaster':'')}
 function applyDbg(){dbgEl.hidden=!dbgOn;if(dbgOn&&gba&&romBuf)showDbg()}
 const PHASES={0:'tu turno',64:'aliados',128:'enemigo'};
 function showInfo(){const q=play(),m=mem();if(!infoOn||!mapOk(m)||!(q.phase in PHASES)||q.turn<1||q.turn>999||q.gold>9999999){infoEl.textContent='';return}infoEl.innerHTML='<span>Turno <b>'+q.turn+'</b></span><span class="ph'+q.phase+'">'+PHASES[q.phase]+'</span><span>Oro <b>'+q.gold.toLocaleString('es')+'</b></span>'}
@@ -460,7 +469,7 @@ const sheet=$('sheet'),back=$('back');let wasRunning=false;
 function openMenu(){wasRunning=running;pause();back.style.display='block';sheet.classList.add('open');paintSeg();paintSlots()}
 function closeMenu(){sheet.classList.remove('open');back.style.display='none';if(wasRunning)run()}
 $('menuBtn').onclick=openMenu;back.onclick=closeMenu;$('closeBtn').onclick=closeMenu;
-function paintSeg(){document.querySelectorAll('#afSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===autoFF));document.querySelectorAll('#infoSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===infoOn));document.querySelectorAll('#tapSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===tapOn));document.querySelectorAll('#dbgSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===dbgOn));document.querySelectorAll('#ffSeg button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===ffSpeed));document.querySelectorAll('#sndSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===sound))}
+function paintSeg(){document.querySelectorAll('#afSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===autoFF));document.querySelectorAll('#infoSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===infoOn));document.querySelectorAll('#tapSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===tapOn));document.querySelectorAll('#dbgSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===dbgOn));document.querySelectorAll('#ffSeg button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===ffSpeed));document.querySelectorAll('#sndSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===sound));document.querySelectorAll('#hqSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===hqOn));document.querySelectorAll('#remSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===remOn))}
 $('ffSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;ffSpeed=+b.dataset.v;store.set('ff',ffSpeed);paintSpd();paintSeg()};
 $('sndSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;sound=b.dataset.v==='1';store.set('snd',sound);if(sound)unlockAudio();paintSeg()};
 function restart(save){gba.setRom(romBuf.slice(0));if(save)gba.setSavedata(save);}
@@ -479,8 +488,151 @@ function replaceSave(buf){if(!buf||buf.byteLength<512){toast('Ese archivo no par
 // ---- Pausa automática al salir de la app ----
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running){pause();wasRunning=true}}else if(wasRunning&&romBuf&&!sheet.classList.contains('open')){wasRunning=false;run()}});
 window.addEventListener('pagehide',flushSave);
+// ---- Sonido mejorado ----
+// El núcleo genera audio a 32768 Hz y lo pasaba a la tarjeta de sonido repitiendo muestras.
+// Aquí se interpola entre muestras, se ajusta un poco la velocidad para que el búfer no se vacíe
+// (sin chasquidos) y un filtro suave quita el siseo de la mezcla del juego (13379 Hz).
+let hqOn=store.get('hq',true);
+const snd={};
+(function setupSound(){
+ const A=gba&&gba.audio;if(!A||!A.context||!A.jsAudio)return;
+ const ctx=A.context;
+ snd.ctx=ctx;
+ snd.filter=ctx.createBiquadFilter();snd.filter.type='lowpass';snd.filter.Q.value=0.5;
+ snd.out=ctx.createGain();
+ snd.filter.connect(snd.out);snd.out.connect(ctx.destination);
+ snd.musicOut=ctx.createGain();snd.musicOut.connect(ctx.destination); // música remasterizada (sin filtro)
+ // el núcleo conecta y desconecta su nodo de la salida: lo redirigimos a nuestro filtro
+ const js=A.jsAudio,oc=js.connect.bind(js),od=js.disconnect.bind(js);
+ js.connect=d=>oc(d===ctx.destination?snd.filter:d);
+ js.disconnect=d=>{try{od(d===ctx.destination?snd.filter:d)}catch(e){}};
+ const orig=A.audioProcess;let lastL=0,lastR=0;
+ A.audioProcess=function(e){
+  if(!hqOn||!this.masterEnable||!this.sampleRate||!this.buffers)return orig.call(this,e);
+  const L=e.outputBuffer.getChannelData(0),R=e.outputBuffer.getChannelData(1),n=L.length;
+  const max=this.maxSamples,mask=max-1,b0=this.buffers[0],b1=this.buffers[1];
+  const base=this.sampleRate/this.context.sampleRate,target=n*base*1.5;
+  let o=this.outputPointer,avail=(this.samplePointer-o+max)%max;
+  // tras una pausa o un avance rápido sobran muestras viejas: saltar al presente
+  if(avail>target*3){o=(this.samplePointer-target+max)%max;avail=target}
+  const ratio=base*(1+Math.max(-0.006,Math.min(0.006,(avail-target)/target*0.01)));
+  for(let i=0;i<n;i++){
+   if(avail<2){lastL*=0.995;lastR*=0.995;L[i]=lastL;R[i]=lastR;continue} // sin datos: apagar suave, sin chasquido
+   const k=o|0,f=o-k,j=(k+1)&mask;
+   L[i]=lastL=b0[k]+(b0[j]-b0[k])*f;
+   R[i]=lastR=b1[k]+(b1[j]-b1[k])*f;
+   o+=ratio;if(o>=max)o-=max;avail-=ratio;
+  }
+  this.outputPointer=o;
+ };
+ applyHQ();
+})();
+function applyHQ(){if(!snd.filter)return;snd.filter.frequency.value=hqOn?9500:20000}
+
+// ---- Música remasterizada ----
+// El juego guarda la canción que suena en gSoundSt (0x02024E5C): ID en +0x04, «sonando» en +0x06.
+// Cuando hay un remaster de esa canción, se silencian las pistas de los reproductores de música
+// del motor m4a (volX = 0) y suena el archivo. Los efectos de sonido siguen saliendo del juego.
+const SOUNDST=0x02024E5C,BGM_PLAYERS=[0x03006440,0x03006650],M4A_IDENT=0x68736D53;
+const SONGS={1:'The Valiant',2:'Main Theme (Extended)',3:'Prologue',4:'The Beginning',5:'Treasured Memories',6:'Grim Journey',7:'Ties of Friendship',8:'Ray of Hope',9:'Distant Roads',10:'Rise Above',11:'Follow Me',12:'Determination',13:'Truth, Despair and Hope',14:'Land of Promise',15:'Binding Vow',16:'Grasp at Victory',17:"Shadows Approach",18:'Confront the Past',19:'Shadow of the Enemy',20:'Assault',21:'From the Darkness',22:'Twisted Shadows (A)',23:'Twisted Shadows (B)',24:'Envoy from the Dark',25:'Attack',26:'Defense',27:'The Battle Must Be Won',28:'Powerful Foe',29:"The Prince's Despair",30:'Return of the Demon King',31:'Sacred Strength',32:'Tethys',33:'Healing',34:'Curing',35:'To a Higher Place',36:'Advance',37:'Tension',38:'Raid',39:'Reunion',40:'Indignation',41:'Sorrow',42:'Laughter',43:'Legacy',44:'Lyon',45:'Lost Heart',46:'Solve the Riddle',47:'Lights in the Dark',48:'Comrades',49:'Victory',50:'Into the Shadow of Victory',51:'Main Theme (Reprise)',52:'Combat Preparation',53:'Shops',54:'Armories',55:'Bonds',56:'Colosseum Entrance',57:'In the Colosseum',58:'Colosseum Victory',59:'Colosseum Defeat',60:'Victory Song (A)',61:'Victory Song (B)',62:'Game Over',63:"In Sorrow's Shroud",64:'Records',65:'Victory and the Future',66:'Fly with the Breeze',67:'Main Theme',68:'Lyon (Organ Arrangement)',69:'The Final Battle',70:'Epilogue'};
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+function guessSong(fileName){
+ const base=fileName.replace(/\.[^.]+$/,'');
+ const hx=base.match(/^0x([0-9a-f]{1,3})\b/i);if(hx&&SONGS[parseInt(hx[1],16)])return parseInt(hx[1],16);
+ const f=norm(base.replace(/\[[^\]]*\]/g,''));let best=0,len=0;
+ for(const id of Object.keys(SONGS)){ // (for…in no: GBA.js añade propiedades a Object.prototype)
+  const full=norm(SONGS[id]),short=norm(SONGS[id].replace(/\s*\((A|B)\)$/,''));
+  for(const k of[full,short])if(k&&f.includes(k)&&k.length>len){best=+id;len=k.length}
+ }
+ return best;
+}
+// bucle opcional en el nombre: «Lyon [loop 12.5-98.2].mp3» (segundos)
+function loopFromName(n){const m=n.match(/\[\s*loop\s*([\d.]+)\s*-\s*([\d.]+)\s*\]/i);return m?{start:+m[1],end:+m[2]}:null}
+let remOn=store.get('rem',true);
+const mus={list:[],decoded:new Map(),pending:new Set(),cur:null,muted:false,check:0};
+async function loadMusicIndex(){mus.list=(await idbGet('music-index'))||[];paintMusic()}
+async function saveMusicIndex(){await idbPut('music-index',mus.list)}
+function musicFor(id){return id>0?mus.list.find(t=>t.id===id):null}
+async function decodeTrack(t){
+ if(mus.decoded.has(t.key)||mus.pending.has(t.key)||!snd.ctx)return;
+ mus.pending.add(t.key);
+ try{const buf=await idbGet('music-'+t.key);if(buf){const ab=await snd.ctx.decodeAudioData(buf.slice(0));mus.decoded.set(t.key,ab)}}
+ catch(e){console.error(e);toast('No se pudo leer la pista «'+t.name+'».')}
+ mus.pending.delete(t.key);
+}
+// silenciar o devolver el volumen a las pistas de música del juego
+function m4aU8(a){return gba.mmu.loadU8(a)}function m4aU32(a){return gba.mmu.load32(a)>>>0}
+function muteGameMusic(on){
+ for(const p of BGM_PLAYERS){
+  if(m4aU32(p+0x34)!==M4A_IDENT)continue; // no es un reproductor m4a: no tocar nada
+  const tracks=m4aU32(p+0x2C),cnt=Math.min(16,m4aU8(p+0x08));
+  if((tracks>>>24)!==2&&(tracks>>>24)!==3)continue;
+  for(let t=0;t<cnt;t++){
+   const tp=tracks+t*0x50,fl=m4aU8(tp);
+   if(!(fl&0x80))continue;
+   const want=on?0:64;
+   if(on||m4aU8(tp+0x13)!==want){gba.mmu.store8(tp+0x13,want);gba.mmu.store8(tp,fl|0x03)}
+  }
+ }
+ mus.muted=on;
+}
+function playTrack(t){
+ const ab=mus.decoded.get(t.key);if(!ab)return false;
+ const src=snd.ctx.createBufferSource();src.buffer=ab;src.loop=true;
+ if(t.loop&&t.loop.end>t.loop.start&&t.loop.end<=ab.duration){src.loopStart=t.loop.start;src.loopEnd=t.loop.end}
+ const g=snd.ctx.createGain();g.gain.value=0;src.connect(g);g.connect(snd.musicOut);
+ const now=snd.ctx.currentTime;g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(t.vol||1,now+0.25);
+ src.start();mus.cur={key:t.key,id:t.id,src,g};return true;
+}
+function stopTrack(fade){
+ const c=mus.cur;if(!c)return;mus.cur=null;
+ try{const now=snd.ctx.currentTime;c.g.gain.cancelScheduledValues(now);c.g.gain.setValueAtTime(c.g.gain.value,now);c.g.gain.linearRampToValueAtTime(0,now+(fade||0.4));c.src.stop(now+(fade||0.4)+0.05)}catch(e){}
+}
+function musicFrame(){
+ if(!snd.ctx||!romBuf)return;
+ try{
+  const id=ew().getUint16((SOUNDST+4)&0x3FFFF,true),playing=r8(SOUNDST+6)!==0;
+  const t=remOn&&playing?musicFor(id):null;
+  if(t&&!mus.decoded.has(t.key)){decodeTrack(t);if(mus.cur)stopTrack();if(mus.muted)muteGameMusic(false);return} // aún cargando: suena la original
+  if(t){if(!mus.cur||mus.cur.key!==t.key){stopTrack();playTrack(t)}muteGameMusic(true);return}
+  if(mus.cur)stopTrack();
+  if(mus.muted)muteGameMusic(false);
+ }catch(e){console.error(e);remOn=false;toast('La música remasterizada se desactivó por un error.')}
+}
+// cargar archivos de audio desde el teléfono
+async function addMusicFiles(files){
+ let ok=0,unknown=[];
+ for(const f of files){
+  const id=guessSong(f.name);
+  const key=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const buf=await f.arrayBuffer();
+  await idbPut('music-'+key,buf);
+  // una pista nueva reemplaza a la que ya tuviera esa canción
+  if(id)for(const old of mus.list.filter(x=>x.id===id)){mus.list.splice(mus.list.indexOf(old),1);mus.decoded.delete(old.key);idbPut('music-'+old.key,null)}
+  mus.list.push({key,id,name:f.name,loop:loopFromName(f.name),vol:1});
+  if(id)ok++;else unknown.push(f.name);
+ }
+ await saveMusicIndex();paintMusic();
+ toast(ok+' pista'+(ok===1?'':'s')+' asignada'+(ok===1?'':'s')+(unknown.length?'. Sin reconocer: '+unknown.length+' (elige su canción en la lista).':'.'),4500);
+}
+function paintMusic(){
+ const el=$('musList');if(!el)return;
+ const opts=id=>'<option value="0"'+(id?'':' selected')+'>Sin asignar</option>'+Object.keys(SONGS).map(k=>'<option value="'+k+'"'+(+k===id?' selected':'')+'>'+SONGS[k]+'</option>').join('');
+ el.innerHTML=mus.list.slice().sort((a,b)=>(a.id||999)-(b.id||999)).map(t=>'<div class="mus"><span class="mn" title="'+t.name.replace(/"/g,'&quot;')+'">'+t.name.replace(/</g,'&lt;')+'</span><select data-k="'+t.key+'" aria-label="Canción del juego">'+opts(t.id)+'</select><button data-del="'+t.key+'" aria-label="Quitar">✕</button></div>').join('');
+}
+$('musAdd').onclick=()=>$('musFile').click();
+$('musFile').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)await addMusicFiles(fs)};
+$('musList').onchange=async e=>{const s=e.target.closest('select');if(!s)return;const t=mus.list.find(x=>x.key===s.dataset.k);if(!t)return;const id=+s.value;
+ for(const o of mus.list)if(o!==t&&id&&o.id===id)o.id=0; // una sola pista por canción
+ t.id=id;await saveMusicIndex();paintMusic()};
+$('musList').onclick=async e=>{const b=e.target.closest('button[data-del]');if(!b)return;const k=b.dataset.del;mus.list=mus.list.filter(x=>x.key!==k);mus.decoded.delete(k);if(mus.cur&&mus.cur.key===k)stopTrack();idbPut('music-'+k,null);await saveMusicIndex();paintMusic()};
+$('musClear').onclick=async()=>{if(!mus.list.length)return;if(!confirm('¿Borrar todas las pistas remasterizadas?'))return;for(const t of mus.list)idbPut('music-'+t.key,null);mus.list=[];mus.decoded.clear();stopTrack();await saveMusicIndex();paintMusic()};
+$('hqSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;hqOn=b.dataset.v==='1';store.set('hq',hqOn);applyHQ();paintSeg()};
+$('remSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;remOn=b.dataset.v==='1';store.set('rem',remOn);paintSeg()};
+loadMusicIndex();
+
 // acceso para pruebas y diagnóstico
-window.FireGBA={get gba(){return gba},mem,play,sprites,targetTile,cursorVisible,get auto(){return auto},get hand(){return hand},get running(){return running}};
+window.FireGBA={get gba(){return gba},mem,play,sprites,targetTile,cursorVisible,get auto(){return auto},get hand(){return hand},get running(){return running},guessSong,muteGameMusic,get music(){return{list:mus.list,cur:mus.cur&&{id:mus.cur.id,key:mus.cur.key},muted:mus.muted,songId:romBuf?ew().getUint16((SOUNDST+4)&0x3FFFF,true):null}}};
 applyDbg();
 }
 </script>

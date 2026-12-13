@@ -16,6 +16,8 @@ La ROM no se incluye. Cada persona carga su propia copia desde el teléfono y nu
 - Modo pantalla grande.
 - Guardado de la partida automático (localStorage + IndexedDB), importar `.sav` y copiar/pegar la partida como texto.
 - Guardado rápido en 3 ranuras (estado completo de la consola).
+- **Sonido mejorado:** interpolación entre muestras, búfer sin cortes y filtro suave contra el siseo (se puede volver al original).
+- **Música remasterizada:** carga tus propios audios desde el teléfono y suenan en lugar de la canción original; las demás siguen con la música del juego. Ver `docs/musica.md`.
 
 ## Estructura
 
@@ -25,6 +27,7 @@ vendor/gbajs/         núcleo GBA.js (BSD de 2 cláusulas, ver COPYING) y su BIO
 tools/build.py        une todo en un solo archivo: dist/index.html
 dist/index.html       la página lista para abrir o publicar
 tests/                navegador de pruebas con la ROM real (Playwright)
+docs/                 datos del juego (memoria, fórmulas, IDs) y guía de la música
 ```
 
 ## Compilar
