@@ -2,7 +2,16 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- web app: instalable en la pantalla de inicio y a pantalla completa -->
+<meta name="theme-color" content="#0c1631">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FireGBA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>FireGBA</title>
 <meta name="claude:search" content="FireGBA es un emulador de Game Boy Advance para el navegador del móvil, pensado para jugar Fire Emblem: The Sacred Stones con una ROM propia. Se carga el archivo .gba desde el teléfono y se juega con una cruceta, botones A, B, L, R, Start y Select táctiles, avance rápido y guardado automático. Tiene un estilo azul noche y dorado, como una consola portátil.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -10,7 +19,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0c1631;--shell:#132250;--key:#1d3270;--key2:#2a4590;--gold:#e0ad4a;--red:#c8352f;--ink:#eef1fa;--dim:#9aa6c8}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overscroll-behavior:none;touch-action:manipulation;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -54,7 +63,7 @@ canvas{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated;image
 .down{filter:brightness(1.35);transform:translateY(2px)}
 .ab button.down{box-shadow:0 2px 0 #7c1d1a}
 @media (orientation:landscape) and (max-height:620px){
- #app{grid-template-columns:1fr auto 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"left head right" "left scr right" "left mid right";padding:max(6px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left))}
+ #app{grid-template-columns:1fr auto 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"left head right" "left scr right" "left mid right";padding:max(6px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
  #scr{width:calc((100dvh - 110px)*1.5);align-self:center;padding:5px}
  header{padding:0 0 6px}header h1{font-size:18px}
  .left{align-items:center}.right{align-items:center}.mid{padding-top:4px}
@@ -103,6 +112,8 @@ canvas{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated;image
  <button class="big" id="cont" hidden>Continuar</button>
  <button class="big alt" id="loadBtn">Cargar ROM (.gba)</button>
  <input type="file" id="romFile" accept=".gba,.zip,application/octet-stream" hidden>
+ <button class="big alt" id="installBtn" hidden>Instalar FireGBA</button>
+ <small id="installTip" hidden></small>
  <small>La ROM se queda en tu teléfono; no se sube a ningún sitio. Tus partidas se guardan solas en este navegador.</small>
 </div>
 
@@ -490,6 +501,22 @@ function replaceSave(buf){if(!buf||buf.byteLength<512){toast('Ese archivo no par
 // ---- Pausa automática al salir de la app ----
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running){pause();wasRunning=true}}else if(wasRunning&&romBuf&&!sheet.classList.contains('open')){wasRunning=false;run()}});
 window.addEventListener('pagehide',flushSave);
+// ---- Web app: pantalla completa al abrirla desde la pantalla de inicio ----
+const standalone=(window.matchMedia&&(matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches))||navigator.standalone===true;
+if(standalone)document.documentElement.classList.add('app');
+// funciona sin conexión (solo cuando se sirve desde una web normal; en la vista de Claude no se permite)
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+// pedir al navegador que no borre la ROM ni las partidas si falta espacio
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+(function installHelp(){
+ if(standalone)return;
+ const tip=$('installTip'),btn=$('installBtn');
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ let deferred=null;
+ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;btn.hidden=false;tip.hidden=true});
+ btn.onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;btn.hidden=true};
+ if(ios&&location.protocol==='https:'&&window.top===window){tip.textContent='Para jugar a pantalla completa: en Safari toca Compartir y luego «Añadir a pantalla de inicio». Después ábrelo desde su icono.';tip.hidden=false}
+})();
 // ---- Sonido mejorado ----
 // El núcleo genera audio a 32768 Hz y lo pasaba a la tarjeta de sonido repitiendo muestras.
 // Aquí se interpola entre muestras, se ajusta un poco la velocidad para que el búfer no se vacíe

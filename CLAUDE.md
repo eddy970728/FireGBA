@@ -5,7 +5,8 @@ Proyecto personal de Eddy: emulador GBA en HTML/JS para móvil, pensado para Fir
 ## Flujo
 
 - Editar `src/app.html` (nunca `dist/` a mano) y ejecutar `python3 tools/build.py`.
-- `dist/index.html` también se publica como artifact de claude.ai «FireGBA» (slug `413cd5ba-ad43-4777-a8e6-dfae5a610eab`).
+- Web app: `web/` (manifiesto, iconos, `sw.js` con `__BUILD__` que `build.py` sustituye por un hash). Se publica en GitHub Pages (https://eddy970728.github.io/firegba/) con `.github/workflows/pages.yml` en cada push a `main`.
+- `dist/index.html` también se publica como artifact de claude.ai «FireGBA» (slug `413cd5ba-ad43-4777-a8e6-dfae5a610eab`); ahí no hay service worker ni instalación (la vista de Claude los bloquea).
 - El repositorio es público: **nunca** subir ROMs ni partidas (`.gitignore` los excluye).
 - Probar con la ROM real (ver README, `tests/`): los toques se simulan con el ratón sobre el canvas, igual que en el móvil.
 
@@ -17,7 +18,7 @@ Proyecto personal de Eddy: emulador GBA en HTML/JS para móvil, pensado para Fir
 - Unidades: tabla en 0x0202BE4C, 0x48 bytes cada una (azules 0–61, rojas desde 62): x +0x10, y +0x11, PV máx +0x12, PV +0x13, estado +0x0C.
 - Sprites: tile 2 = esquinas del cursor del mapa (visible solo cuando el mapa acepta órdenes); tile 36 = cursor de elegir objetivo/intercambio; tile 0 = mano de los menús del juego (el dedo apunta a hand.y + altura/2); tile 92 = adornos del menú del título (+27 px).
 - Guardado en el cartucho: SRAM (`SRAM_F_V103`).
-- Sonido (motor m4a): `gSoundSt` 0x02024E5C, ID de la canción +0x04 (u16), sonando +0x06. Reproductores de música `gMPlayInfo_BGM1` 0x03006440 y `_BGM2` 0x03006650 (identificador 0x68736D53 en +0x34, pistas en +0x2C, nº de pistas +0x08; cada pista 0x50 bytes: flags +0x00, volX +0x13). Silenciar = volX 0 + flags |= 0x03. La mezcla del juego va a 13379 Hz.
+- Sonido (motor m4a): `gSoundSt` 0x02024E5C, ID de la canción +0x04 (u16), sonando +0x06. Reproductores de música `gMPlayInfo_BGM1` 0x03006440 y `_BGM2` 0x03006650 en la USA; **0x03006450 y 0x03006660 en la europea** (FireGBA los busca solo: `findBgmPlayers`) (identificador 0x68736D53 en +0x34, pistas en +0x2C, nº de pistas +0x08; cada pista 0x50 bytes: flags +0x00, volX +0x13). Silenciar = volX 0 + flags |= 0x03. La mezcla del juego va a 13379 Hz.
 - Lista de canciones (ID → nombre) en `SONGS` de `src/app.html`, sacada de `include/constants/songs.h` de fireemblem8u.
 - Mapa completo de memoria, fórmulas e IDs: ver `docs/memoria-fe8.md`.
 
