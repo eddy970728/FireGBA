@@ -141,6 +141,8 @@ textarea{width:100%;height:80px;margin-top:8px;border-radius:10px;border:1px sol
  <div class="seg" id="ffSeg"><button data-v="2">x2</button><button data-v="3">x3</button><button data-v="4">x4</button></div>
  <h4>Sonido</h4>
  <div class="seg" id="sndSeg"><button data-v="1">Activado</button><button data-v="0">Silencio</button></div>
+ <div class="row" style="margin-top:8px"><button id="sndTest">Probar sonido</button></div>
+ <p class="tip" id="sndInfo" style="margin-top:6px"></p>
  <h4>Calidad del sonido</h4>
  <div class="seg" id="hqSeg"><button data-v="1">Mejorado</button><button data-v="0">Original</button></div>
  <h4>Música remasterizada</h4>
@@ -482,13 +484,24 @@ function unlockAudio(){
  try{if(!unlockAudio.el){const a=document.createElement('audio');a.setAttribute('playsinline','');a.loop=true;a.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';unlockAudio.el=a}if(unlockAudio.el.paused)unlockAudio.el.play().catch(()=>{})}catch(e){}
 }
 // el sonido solo puede arrancar dentro de un toque: se intenta en cada toque hasta que funcione
-['pointerdown','touchend','keydown'].forEach(t=>window.addEventListener(t,()=>{if(gba&&gba.audio&&gba.audio.context&&gba.audio.context.state!=='running')unlockAudio()},{capture:true,passive:true}));
+['touchend','click','keydown'].forEach(t=>window.addEventListener(t,()=>{if(!gba||!gba.audio)return;if(!audioFresh){audioFresh=true;rebuildAudio()}if(!gba.audio.context||gba.audio.context.state!=='running')unlockAudio()},{capture:true,passive:true}));
 (async()=>{const r=await idbGet('rom');if(r&&r.buf){const c=$('cont');c.hidden=false;c.textContent='Continuar: '+(r.code&&r.code.startsWith('BE8')?'Sacred Stones':(r.title||'última ROM'));c.onclick=()=>{unlockAudio();boot(r.buf,true)}}})();
 
 // ---- Menú ----
 const sheet=$('sheet'),back=$('back');let wasRunning=false;
-function openMenu(){wasRunning=running;pause();back.style.display='block';sheet.classList.add('open');paintSeg();paintSlots()}
+function openMenu(){wasRunning=running;pause();back.style.display='block';sheet.classList.add('open');paintSeg();paintSlots();sndStatus()}
 function closeMenu(){sheet.classList.remove('open');back.style.display='none';if(wasRunning)run()}
+function sndStatus(){const c=gba&&gba.audio&&gba.audio.context;const st={running:'activo',suspended:'en pausa',interrupted:'interrumpido por el sistema',closed:'cerrado'};
+ $('sndInfo').textContent='Estado del sonido: '+(c?(st[c.state]||c.state)+' · '+c.sampleRate+' Hz':'no disponible')+' · interruptor de silencio: '+(navigator.audioSession?('se ignora ('+navigator.audioSession.type+')'):'puede silenciarlo')+(window.top!==window?' · dentro de otra app':'')}
+$('sndTest').onclick=()=>{
+ if(!audioFresh){audioFresh=true;rebuildAudio()}
+ unlockAudio();
+ const c=gba&&gba.audio&&gba.audio.context;if(!c){sndStatus();return}
+ // con el menú abierto el juego está en pausa: se activa el sonido solo para el pitido y luego se vuelve a pausar
+ c.resume().catch(()=>{});setTimeout(()=>{if(!running)applyAudio()},700);
+ try{const o=c.createOscillator(),g=c.createGain();o.frequency.value=660;g.gain.setValueAtTime(0.25,c.currentTime);g.gain.exponentialRampToValueAtTime(0.001,c.currentTime+0.4);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+0.45)}catch(e){}
+ setTimeout(sndStatus,300);sndStatus();
+};
 $('menuBtn').onclick=openMenu;back.onclick=closeMenu;$('closeBtn').onclick=closeMenu;
 function paintSeg(){document.querySelectorAll('#afSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===autoFF));document.querySelectorAll('#infoSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===infoOn));document.querySelectorAll('#tapSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===tapOn));document.querySelectorAll('#dbgSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===dbgOn));document.querySelectorAll('#ffSeg button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===ffSpeed));document.querySelectorAll('#sndSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===sound));document.querySelectorAll('#hqSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===hqOn));document.querySelectorAll('#remSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===remOn))}
 $('ffSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;ffSpeed=+b.dataset.v;store.set('ff',ffSpeed);paintSpd();paintSeg()};
@@ -531,7 +544,8 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().ca
 // (sin chasquidos) y un filtro suave quita el siseo de la mezcla del juego (13379 Hz).
 let hqOn=store.get('hq',true);
 const snd={};
-(function setupSound(){
+let origProcess=null,lastL=0,lastR=0;
+function wireSound(){
  const A=gba&&gba.audio;if(!A||!A.context||!A.jsAudio)return;
  const ctx=A.context;
  snd.ctx=ctx;
@@ -543,7 +557,8 @@ const snd={};
  const js=A.jsAudio,oc=js.connect.bind(js),od=js.disconnect.bind(js);
  js.connect=d=>oc(d===ctx.destination?snd.filter:d);
  js.disconnect=d=>{try{od(d===ctx.destination?snd.filter:d)}catch(e){}};
- const orig=A.audioProcess;let lastL=0,lastR=0;
+ if(origProcess)return; // lo de abajo (procesado del sonido) se instala una sola vez
+ const orig=origProcess=A.audioProcess;
  // Ojo: un solo NaN deja el filtro paso bajo roto y mudo para siempre. Antes de cargar la ROM el núcleo
  // aún no tiene frecuencia de muestreo y su audioProcess original devuelve NaN: se sustituye por silencio,
  // y toda salida se limpia de valores no válidos.
@@ -569,8 +584,26 @@ const snd={};
   if(!(o>=0&&o<max))o=0;if(lastL!==lastL)lastL=0;if(lastR!==lastR)lastR=0;
   this.outputPointer=o;clean(e);
  };
- applyHQ();
-})();
+}
+wireSound();applyHQ();
+
+// iPhone: un sonido creado antes de que el usuario toque la pantalla puede quedar bloqueado para siempre
+// (sobre todo dentro de apps). En el primer toque se crea de nuevo todo el sonido, ya dentro del toque.
+let audioFresh=false;
+function rebuildAudio(){
+ const A=gba&&gba.audio;const Ctx=window.AudioContext||window.webkitAudioContext;if(!A||!Ctx)return;
+ let ctx;try{ctx=new Ctx()}catch(e){return}
+ const old=A.context;
+ try{A.jsAudio&&A.jsAudio.disconnect()}catch(e){}
+ if(mus.cur){try{mus.cur.seg&&mus.cur.seg.src.stop()}catch(e){}mus.cur=null}
+ A.context=ctx;
+ A.jsAudio=ctx.createScriptProcessor?ctx.createScriptProcessor(A.bufferSize||4096):ctx.createJavaScriptNode(A.bufferSize||4096);
+ A.jsAudio.onaudioprocess=e=>A.audioProcess(e);
+ if(A.sampleRate)A.resampleRatio=A.sampleRate/ctx.sampleRate;
+ wireSound();applyHQ();applyMusVol();
+ if(A.enabled&&running)A.jsAudio.connect(ctx.destination);
+ try{old&&old.close()}catch(e){}
+}
 function applyHQ(){if(!snd.filter)return;snd.filter.frequency.value=hqOn?9500:20000}
 
 // ---- Música remasterizada ----
