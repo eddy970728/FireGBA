@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>FireGBA</title>
+<meta name="claude:search" content="FireGBA es un emulador de Game Boy Advance para el navegador del móvil, pensado para jugar Fire Emblem: The Sacred Stones con una ROM propia. Se carga el archivo .gba desde el teléfono y se juega con una cruceta, botones A, B, L, R, Start y Select táctiles, avance rápido y guardado automático. Tiene un estilo azul noche y dorado, como una consola portátil.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1631;--shell:#132250;--key:#1d3270;--key2:#2a4590;--gold:#e0ad4a;--red:#c8352f;--ink:#eef1fa;--dim:#9aa6c8}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100dvh;display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto auto 1fr auto;grid-template-areas:"head head head" "scr scr scr" "left . right" "mid mid mid";padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));background:radial-gradient(120% 70% at 50% 0%,#1b2f6b 0%,var(--bg) 70%)}
+header{grid-area:head;display:flex;align-items:center;gap:8px;padding:2px 2px 8px}
+header h1{font:700 22px/1 Cinzel,serif;color:var(--gold);margin:0;flex:1;letter-spacing:.02em}
+.ib{width:44px;height:40px;border:0;border-radius:12px;background:var(--key);display:grid;place-items:center}
+.ib svg{width:22px;height:22px;fill:var(--ink)}
+.ib.on{background:var(--gold)}.ib.on svg{fill:#1a1406}
+#spd{font-size:13px;color:var(--dim);min-width:2.5em;text-align:right}
+#info{display:flex;justify-content:center;gap:14px;font-size:13px;color:var(--dim);min-height:0;padding-top:6px}#info:empty{display:none}#info b{color:var(--ink)}#info .ph128{color:#ff7a70}#info .ph64{color:#7ee08a}#info .ph0{color:var(--gold)}
+.grp.float{display:none}
+body.bigscr .left,body.bigscr .right,body.bigscr .mid{display:none}
+body.bigscr #app{grid-template-columns:1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"head" "scr" "float"}
+body.bigscr #scr{width:min(100%,calc((100dvh - 150px)*1.5));align-self:center;padding:4px}
+body.bigscr .grp.float{grid-area:float;display:flex;flex-direction:row;justify-content:center;flex-wrap:wrap;gap:10px;opacity:.75;padding-top:8px}
+body.bigscr .float .sh{width:64px;height:34px;border-radius:10px}
+@media (orientation:landscape) and (max-height:620px){body.bigscr #app{grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;grid-template-areas:"head head" "float scr"}body.bigscr #scr{width:min(100%,calc((100dvh - 70px)*1.5));justify-self:center}body.bigscr .grp.float{flex-direction:column;flex-wrap:nowrap;justify-content:center;padding:0 10px 0 0}}
+#dbg{font:12px/1.3 ui-monospace,monospace;color:var(--gold);padding:6px 2px 0;white-space:pre-wrap}
+#scr{grid-area:scr;justify-self:center;width:min(100%,calc(52dvh*1.5));padding:8px;border-radius:14px;background:#070d1f;box-shadow:inset 0 0 0 2px #24387a,0 10px 30px #0008}
+canvas{display:block;width:100%;aspect-ratio:3/2;image-rendering:pixelated;image-rendering:crisp-edges;background:#000;border-radius:4px;touch-action:none}
+.grp{display:flex;flex-direction:column;justify-content:center;gap:18px;touch-action:none}
+.left{grid-area:left;align-items:flex-start}.right{grid-area:right;align-items:flex-end}
+.mid{grid-area:mid;flex-direction:row;justify-content:center;gap:28px;padding-top:6px}
+.sh{width:96px;height:40px;border-radius:12px 12px 20px 20px;background:var(--key2);display:grid;place-items:center;font-weight:600;font-size:15px}
+.dpad{position:relative;width:clamp(128px,38vw,172px);aspect-ratio:1}
+.dpad i{position:absolute;background:var(--key);border-radius:8px}
+.dpad .h{left:0;right:0;top:33.3%;height:33.4%}.dpad .v{top:0;bottom:0;left:33.3%;width:33.4%}
+.dpad b{position:absolute;width:0;height:0;border:9px solid transparent}
+.dpad .u{left:50%;top:9%;margin-left:-9px;border-bottom-color:var(--dim)}.dpad .d{left:50%;bottom:9%;margin-left:-9px;border-top-color:var(--dim)}
+.dpad .l{top:50%;left:9%;margin-top:-9px;border-right-color:var(--dim)}.dpad .r{top:50%;right:9%;margin-top:-9px;border-left-color:var(--dim)}
+.dpad.pu .v,.dpad.pd .v,.dpad.pl .h,.dpad.pr .h{background:var(--key2)}
+.ab{position:relative;width:clamp(140px,40vw,180px);aspect-ratio:1.15}
+.ab button{position:absolute;width:44%;aspect-ratio:1;border-radius:50%;border:0;background:var(--red);font:700 22px/1 Cinzel,serif;color:#fff;box-shadow:0 4px 0 #7c1d1a}
+.ab .a{right:0;top:4%}.ab .b{left:0;bottom:4%}
+.pill{height:30px;padding:0 18px;border-radius:15px;border:0;background:var(--key);font-size:12px;font-weight:600;color:var(--dim);letter-spacing:.04em}
+.down{filter:brightness(1.35);transform:translateY(2px)}
+.ab button.down{box-shadow:0 2px 0 #7c1d1a}
+@media (orientation:landscape) and (max-height:620px){
+ #app{grid-template-columns:1fr auto 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"left head right" "left scr right" "left mid right";padding:max(6px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left))}
+ #scr{width:calc((100dvh - 110px)*1.5);align-self:center;padding:5px}
+ header{padding:0 0 6px}header h1{font-size:18px}
+ .left{align-items:center}.right{align-items:center}.mid{padding-top:4px}
+}
+</style>
+<div id="app">
+ <header>
+  <h1>FireGBA</h1>
+  <span id="spd"></span>
+  <button class="ib" id="bigBtn" aria-label="Pantalla grande"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zM14 3h7v7h-2V5h-5zM3 14h2v5h5v2H3zM19 14h2v7h-7v-2h5z"/></svg></button>
+  <button class="ib" id="ff" aria-label="Avance rápido"><svg viewBox="0 0 24 24"><path d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg></button>
+  <button class="ib" id="menuBtn" aria-label="Menú"><svg viewBox="0 0 24 24"><path d="M3 6h18v2H3zM3 11h18v2H3zM3 16h18v2H3z"/></svg></button>
+ </header>
+ <div id="scr"><canvas id="screen" width="240" height="160"></canvas><div id="info"></div><div id="dbg" hidden></div></div>
+ <div class="grp left">
+  <div class="sh" data-btn="9">L</div>
+  <div class="dpad" data-dpad><i class="h"></i><i class="v"></i><b class="u"></b><b class="d"></b><b class="l"></b><b class="r"></b></div>
+ </div>
+ <div class="grp right">
+  <div class="sh" data-btn="8">R</div>
+  <div class="ab"><button class="a" data-btn="0">A</button><button class="b" data-btn="1">B</button></div>
+ </div>
+ <div class="grp float">
+  <div class="sh" data-btn="9">L</div><div class="sh" data-btn="8">R</div>
+  <button class="pill" data-btn="2">SELECT</button><button class="pill" data-btn="3">START</button>
+ </div>
+ <div class="grp mid">
+  <button class="pill" data-btn="2">SELECT</button>
+  <button class="pill" data-btn="3">START</button>
+ </div>
+</div>
+
+<style>
+#start{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(90% 60% at 50% 30%,#22398a 0%,#0c1631 65%,#070d1f 100%)}
+#start svg{width:min(46vw,220px);height:auto;filter:drop-shadow(0 0 28px #e0ad4a66)}
+#start h2{font:700 clamp(36px,11vw,52px)/1.05 Cinzel,serif;color:var(--gold);margin:6px 0 0}
+#start p{margin:0;color:var(--dim);max-width:34em}
+.big{min-height:52px;padding:0 26px;border:0;border-radius:14px;background:var(--gold);color:#1a1406;font-weight:600;font-size:17px;width:min(100%,320px)}
+.big.alt{background:var(--key2);color:var(--ink)}
+#start small{color:var(--dim);font-size:13px;max-width:30em}
+</style>
+<div id="start">
+ <svg viewBox="0 0 120 150" aria-hidden="true"><polygon points="60,4 104,46 60,146 16,46" fill="#c8352f"/><polygon points="60,4 104,46 60,58 16,46" fill="#e85a4f"/><polygon points="60,58 104,46 60,146" fill="#8f211d"/><polygon points="60,18 86,46 60,52 34,46" fill="#f6c27a" opacity=".55"/><path d="M60 4L104 46 60 146 16 46z" fill="none" stroke="#e0ad4a" stroke-width="4"/></svg>
+ <h2>FireGBA</h2>
+ <p>Emulador de Game Boy Advance para el móvil, hecho para Fire Emblem: The Sacred Stones.</p>
+ <button class="big" id="cont" hidden>Continuar</button>
+ <button class="big alt" id="loadBtn">Cargar ROM (.gba)</button>
+ <input type="file" id="romFile" accept=".gba,.zip,application/octet-stream" hidden>
+ <small>La ROM se queda en tu teléfono; no se sube a ningún sitio. Tus partidas se guardan solas en este navegador.</small>
+</div>
+
+<style>
+#back{position:fixed;inset:0;z-index:30;background:#0009;display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;max-height:85dvh;overflow:auto;background:#101d44;border-radius:20px 20px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;max-width:560px;margin:auto;user-select:text;-webkit-user-select:text}
+#sheet.open{transform:none}
+#sheet h3{font:700 20px/1.1 Cinzel,serif;color:var(--gold);margin:0 0 12px}
+#sheet h4{font-size:13px;color:var(--dim);margin:18px 0 8px;font-weight:600}
+.seg{display:flex;gap:6px}.seg button,.row button{flex:1;min-height:44px;border:0;border-radius:10px;background:var(--key);font-weight:600}
+.seg button.sel{background:var(--gold);color:#1a1406}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1 1 140px}
+textarea{width:100%;height:80px;margin-top:8px;border-radius:10px;border:1px solid #2a4590;background:#070d1f;color:var(--ink);font:13px/1.4 ui-monospace,monospace;padding:8px}
+.slot{display:flex;align-items:center;gap:10px;margin-bottom:8px}.slot img,.slot .noimg{width:60px;height:40px;border-radius:4px;background:#070d1f;image-rendering:pixelated}.slot .sl{flex:1;display:flex;flex-direction:column;line-height:1.25}.slot small{color:var(--dim)}.slot button{min-height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--key);font-weight:600}.slot button:disabled{opacity:.4}
+.tip{font-size:14px;color:var(--dim);margin:14px 0 0}
+#toast{position:fixed;left:50%;bottom:28%;transform:translateX(-50%);z-index:40;background:#000c;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:88vw;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+<div id="back"></div>
+<div id="sheet" role="dialog" aria-label="Menú">
+ <h3>Menú</h3>
+ <h4>Velocidad del avance rápido</h4>
+ <div class="seg" id="ffSeg"><button data-v="2">x2</button><button data-v="3">x3</button><button data-v="4">x4</button></div>
+ <h4>Sonido</h4>
+ <div class="seg" id="sndSeg"><button data-v="1">Activado</button><button data-v="0">Silencio</button></div>
+ <h4>Avance rápido automático en la fase enemiga</h4>
+ <div class="seg" id="afSeg"><button data-v="1">Activado</button><button data-v="0">Desactivado</button></div>
+ <h4>Panel de turno y oro</h4>
+ <div class="seg" id="infoSeg"><button data-v="1">Visible</button><button data-v="0">Oculto</button></div>
+ <h4>Guardado rápido (beta)</h4>
+ <div id="slots"></div>
+ <p class="tip" style="margin-top:6px">Guarda el estado exacto de la consola. Es experimental: sigue usando también «Suspender» del juego.</p>
+ <h4>Toque en el mapa y en los menús (beta)</h4>
+ <div class="seg" id="tapSeg"><button data-v="1">Activado</button><button data-v="0">Desactivado</button></div>
+ <div class="seg" id="dbgSeg" style="margin-top:6px"><button data-v="1">Ver datos de memoria</button><button data-v="0">Ocultar datos</button></div>
+ <p class="tip" style="margin-top:8px">En el mapa: toca una casilla para llevar el cursor y pulsar A, arrastra para mover el cursor y la cámara, y mantén pulsado para ver la ficha (R). En los menús: toca una opción para marcarla y tócala otra vez para elegirla. Dos toques seguidos en cualquier sitio = B. En los diálogos, un toque avanza el texto.</p>
+ <h4>Juego</h4>
+ <div class="row"><button id="resetBtn">Reiniciar</button><button id="romBtn">Cambiar ROM</button></div>
+ <h4>Partida guardada</h4>
+ <div class="row"><button id="savImp">Importar .sav</button><button id="savCopy">Copiar como texto</button></div>
+ <input type="file" id="savFile" hidden>
+ <textarea id="savText" placeholder="Pega aquí una partida copiada como texto"></textarea>
+ <div class="row" style="margin-top:8px"><button id="savPaste">Cargar partida pegada</button></div>
+ <p class="tip">Antes de cerrar a mitad de capítulo, usa «Suspender» en el menú del propio juego: así se guarda dentro de la partida y la recuperas al volver.</p>
+ <div class="row" style="margin-top:14px"><button id="closeBtn">Volver al juego</button></div>
+</div>
+<div id="toast"></div>
+
+<!--CORE-->
+
+<script>
+{
+const BIOS_B64="<!--BIOS-->";
+const $=id=>document.getElementById(id);
+const canvas=$('screen'),toastEl=$('toast');
+let gba,romBuf=null,running=false,raf=0,last=0,acc=0,ff=false,fastNow=false,ticks=0,ffSpeed=3,sound=true,code='';
+
+const store={get(k,d){try{const v=localStorage.getItem('firegba.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('firegba.'+k,JSON.stringify(v))}catch(e){}}};
+ffSpeed=store.get('ff',3);sound=store.get('snd',true);
+
+function toast(msg,ms){toastEl.textContent=msg;toastEl.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>toastEl.classList.remove('show'),ms||2600)}
+
+// ---- IndexedDB (ROM y copia de la partida) ----
+let dbp=null;
+function db(){if(!dbp)dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('firegba',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return dbp}
+async function idbGet(k){try{const d=await db();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return undefined}}
+async function idbPut(k,v){try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
+
+// ---- Núcleo ----
+function b64ToBuf(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer}
+try{
+ gba=new GameBoyAdvance();
+ gba.keypad.eatInput=true;
+ gba.setLogger((lvl,msg)=>{if(lvl===gba.LOG_ERROR){console.error(msg)}});
+ gba.logLevel=gba.LOG_ERROR;
+ gba.setCanvasDirect(canvas);
+ gba.setBios(b64ToBuf(BIOS_B64));
+ const origStore=gba.storeSavedata.bind(gba);
+ gba.storeSavedata=function(){origStore();try{if(this.mmu.save&&code)idbPut('save-'+code,this.mmu.save.buffer.slice(0))}catch(e){}};
+}catch(e){console.error(e);toast('Este navegador no puede ejecutar el emulador.',6000)}
+
+function header(buf){const u=new Uint8Array(buf,0xA0,16);let t='',c='';for(let i=0;i<12;i++)if(u[i])t+=String.fromCharCode(u[i]);for(let i=12;i<16;i++)c+=String.fromCharCode(u[i]);return{title:t.trim(),code:c}}
+
+async function boot(buf,fromCache){
+ if(!buf||buf.byteLength<0x200){toast('Ese archivo no parece una ROM de GBA.');return}
+ const h=header(buf);code=h.code;
+ if(!gba.setRom(buf.slice(0))){toast('No se pudo cargar la ROM.');return}
+ romBuf=buf;
+ // Si no hay partida en localStorage, recuperar la copia de IndexedDB
+ let hasLS=false;try{hasLS=!!localStorage.getItem(gba.SYS_ID+'.'+gba.mmu.cart.code)}catch(e){}
+ if(!hasLS){const s=await idbGet('save-'+code);if(s){gba.setSavedata(s.slice(0));}}
+ if(!fromCache)idbPut('rom',{buf,title:h.title,code:h.code});
+ $('start').style.display='none';
+ if(!h.code.startsWith('BE8'))toast('Esta ROM no es Sacred Stones. Puede funcionar, pero FireGBA está pensado para ese juego.',4500);
+ else toast('¡A jugar! Fire Emblem: The Sacred Stones');
+ run();
+}
+
+// ---- Bucle a ~60 fps, independiente de los Hz de la pantalla ----
+function frameRate(){return 59.7275*(fastNow?ffSpeed:1)}
+function tick(t){
+ if(!running)return;
+ raf=requestAnimationFrame(tick);
+ const fNow=ff||(autoFF&&enemyPhase());if(fNow!==fastNow){fastNow=fNow;applyAudio();paintSpd()}
+ const dt=Math.min(t-last,100);last=t;
+ acc+=dt/1000*frameRate();
+ let n=Math.floor(acc);acc-=n;
+ if(n>ffSpeed*2){n=ffSpeed*2}
+ try{for(let i=0;i<n;i++){autoStep();gba.advanceFrame()}if(dbgOn)showDbg();if(++ticks%10===0)showInfo()}
+ catch(e){console.error(e);pause();toast('El emulador se detuvo por un error. Prueba Reiniciar en el menú.',6000)}
+}
+function applyAudio(){const c=gba&&gba.audio&&gba.audio.context;if(!c)return;if(running&&sound&&!fastNow)c.resume().catch(()=>{});else c.suspend().catch(()=>{})}
+function run(){if(running||!romBuf)return;running=true;gba.paused=false;gba.audio.pause(false);last=performance.now();acc=0;raf=requestAnimationFrame(tick);applyAudio()}
+function pause(){running=false;if(gba)stop();cancelAnimationFrame(raf);if(gba){gba.paused=true;applyAudio()}flushSave()}
+function flushSave(){try{if(gba&&gba.mmu.save&&code){gba.mmu.flushSave();gba.storeSavedata()}}catch(e){}}
+
+// ---- Controles táctiles (multitáctil, se puede deslizar entre botones) ----
+const app=$('app'),dpadEl=document.querySelector('[data-dpad]');
+const pointers=new Map();let mask=0;
+function dirMask(x,y){const r=dpadEl.getBoundingClientRect();const dx=(x-r.left-r.width/2)/(r.width/2),dy=(y-r.top-r.height/2)/(r.height/2);const d=Math.hypot(dx,dy);if(d<.18||d>1.6)return 0;const nx=dx/d,ny=dy/d;let m=0;if(nx>.38)m|=1<<4;if(nx<-.38)m|=1<<5;if(ny<-.38)m|=1<<6;if(ny>.38)m|=1<<7;return m}
+function recompute(){
+ let m=0;
+ for(const p of pointers.values()){
+  if(p.dpad){m|=dirMask(p.x,p.y);continue}
+  const el=document.elementFromPoint(p.x,p.y);if(!el)continue;
+  const dp=el.closest('[data-dpad]');if(dp){m|=dirMask(p.x,p.y);continue}
+  const b=el.closest('[data-btn]');if(b)m|=1<<+b.dataset.btn;
+ }
+ if(m===mask)return;
+ const pressed=m&~mask;
+ if(gba){const kp=gba.keypad;kp.currentDown=(kp.currentDown|mask)&~m&0x3FF}
+ if(pressed&&navigator.vibrate)try{navigator.vibrate(8)}catch(e){}
+ mask=m;
+ document.querySelectorAll('[data-btn]').forEach(b=>b.classList.toggle('down',!!(m&(1<<+b.dataset.btn))));
+ dpadEl.classList.toggle('pr',!!(m&16));dpadEl.classList.toggle('pl',!!(m&32));dpadEl.classList.toggle('pu',!!(m&64));dpadEl.classList.toggle('pd',!!(m&128));
+}
+function isCtl(el){return el&&el.closest&&el.closest('.grp')}
+app.addEventListener('pointerdown',e=>{if(!isCtl(e.target))return;e.preventDefault();pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,dpad:!!e.target.closest('[data-dpad]')});recompute()},{passive:false});
+window.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;recompute()});
+['pointerup','pointercancel'].forEach(t=>window.addEventListener(t,e=>{if(pointers.delete(e.pointerId))recompute()}));
+document.addEventListener('touchmove',e=>{if(isCtl(e.target)||e.target===canvas)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(isCtl(e.target)||e.target===canvas)e.preventDefault()});
+
+// ---- Memoria del juego (FE8, mismas direcciones en EU y US) ----
+const BMST=0x0202BCB0,PLAYST=0x0202BCF0,MAPSIZE=0x0202E4D4;
+function ew(){return gba.mmu.memory[2].view}
+function r8(a){try{return ew().getUint8(a&0x3FFFF)}catch(e){return 0}}
+function r16(a){try{return ew().getInt16(a&0x3FFFF,true)}catch(e){return 0}}
+function r32(a){try{return ew().getUint32(a&0x3FFFF,true)}catch(e){return 0}}
+function mem(){return{camX:r16(BMST+0x0C),camY:r16(BMST+0x0E),curX:r16(BMST+0x14),curY:r16(BMST+0x16),dispX:r16(BMST+0x20),dispY:r16(BMST+0x22),mapW:r16(MAPSIZE),mapH:r16(MAPSIZE+2)}}
+function play(){return{gold:r32(PLAYST+0x08),chapter:r8(PLAYST+0x0E),phase:r8(PLAYST+0x0F),turn:r16(PLAYST+0x10)}}
+function cursorVisible(){const o=gba.video.renderPath.oam.objs;for(let i=0;i<128;i++){const s=o[i];if(!s.disable&&s.y<160&&s.tileBase===2)return true}return false}
+// cursor de elegir objetivo (esquinas, sprite 36) alrededor del enemigo marcado
+function targetTile(){const o=gba.video.renderPath.oam.objs;let x0=999,x1=-1,y0=999,y1=-1,n=0;for(let i=0;i<128;i++){const s=o[i];if(s.disable||s.y>=160||s.tileBase!==36)continue;n++;x0=Math.min(x0,s.x);x1=Math.max(x1,s.x);y0=Math.min(y0,s.y);y1=Math.max(y1,s.y)}if(n<2)return null;const m=mem();return{x:Math.floor(((x0+x1+8)/2+m.camX)/16),y:Math.floor(((y0+y1+8)/2+m.camY)/16)}}
+function mapOk(m){return m.mapW>0&&m.mapH>0&&m.mapW<=64&&m.mapH<=64}
+let dbgOn=store.get('dbg',false),tapOn=store.get('tap',true),autoFF=store.get('autoff',false),infoOn=store.get('info',true);
+const dbgEl=$('dbg'),infoEl=$('info');
+function showDbg(){const m=mem(),q=play();dbgEl.textContent='Cursor '+m.curX+','+m.curY+'  Cámara '+m.camX+','+m.camY+'  Mapa '+m.mapW+'×'+m.mapH+'\nCursor px '+m.dispX+','+m.dispY+'  Fase '+q.phase+'  Turno '+q.turn+'  Cap '+q.chapter+'\nMano '+(hand?('tile '+hand.tile+' y '+(handNow()||{}).y):'—')+(auto?'  ['+auto.phase+']':'')}
+function applyDbg(){dbgEl.hidden=!dbgOn;if(dbgOn&&gba&&romBuf)showDbg()}
+const PHASES={0:'tu turno',64:'aliados',128:'enemigo'};
+function showInfo(){const q=play(),m=mem();if(!infoOn||!mapOk(m)||!(q.phase in PHASES)||q.turn<1||q.turn>999||q.gold>9999999){infoEl.textContent='';return}infoEl.innerHTML='<span>Turno <b>'+q.turn+'</b></span><span class="ph'+q.phase+'">'+PHASES[q.phase]+'</span><span>Oro <b>'+q.gold.toLocaleString('es')+'</b></span>'}
+function enemyPhase(){const q=play();return (q.phase===64||q.phase===128)&&mapOk(mem())}
+
+// ---- Sprites (para encontrar la mano de los menús) ----
+// el sprite 2 son las esquinas del cursor del mapa: nunca es la mano de un menú
+const NOT_HAND=new Set([2]);
+function sprites(){const out=[],o=gba.video.renderPath.oam.objs;for(let i=0;i<128;i++){const s=o[i];if(!s.disable&&s.y<160&&s.x<240&&!NOT_HAND.has(s.tileBase))out.push({tile:s.tileBase,x:s.x,y:s.y,h:s.cachedHeight||16})}return out}
+let hand=null; // {tile, x}
+let lastTalk=0; // último toque que acabó siendo un diálogo
+// si hay varias manos (por ejemplo, en el intercambio), se usa la más cercana a donde se tocó
+function handNow(px){if(!hand)return null;const ref=px!=null?px-44:hand.x;let best=null;for(const s of sprites())if(s.tile===hand.tile&&(!best||Math.abs(s.x-ref)<Math.abs(best.x-ref)-6||(Math.abs(s.x-best.x)<=6&&s.y<best.y)))best=s;if(best)hand.x=best.x;return best}
+function findMoved(before,after){for(const a of after){if(before.some(b=>b.tile===a.tile&&Math.abs(b.x-a.x)<=6&&b.y===a.y))continue;const b=before.find(b=>b.tile===a.tile&&Math.abs(b.x-a.x)<=6&&Math.abs(b.y-a.y)>=8);if(b)return a}return null}
+
+// ---- Autopiloto: pulsa botones por ti, fotograma a fotograma ----
+let auto=null,autoMask=0;
+function setAuto(m){if(m===autoMask)return;const kp=gba.keypad;kp.currentDown=(kp.currentDown|autoMask)&~m&0x3FF;autoMask=m}
+function stop(){auto=null;setAuto(0)}
+function startPress(btn){auto={phase:'press',btn,p:0,f:0}}
+function startMove(tx,ty,btn){const m=mem();auto={phase:'move',tx,ty,btn,f:0,stuck:0,still:0,hold:0,settle:0,lx:m.curX,ly:m.curY}}
+function autoStep(){
+ if(!auto)return;
+ auto.f++;
+ if(auto.f>300){stop();return}
+ const A=auto;
+ if(A.phase==='press'){A.p++;if(A.p<=4)setAuto(1<<A.btn);else stop();return}
+ if(A.phase==='wait'){setAuto(0);if(--A.w<=0)stop();return}
+ if(A.phase==='target'){
+  const c=targetTile();if(!c){stop();return}
+  if(A.hold>0){A.hold--;setAuto(A.hold>0?A.dir:0);if(!A.hold)A.w=10;return}
+  if(A.w>0){A.w--;return}
+  if(c.x===A.tx&&c.y===A.ty){startPress(A.btn);return}
+  if(++A.tries>8){stop();return} // ese enemigo no está al alcance
+  const dx=A.tx-c.x,dy=A.ty-c.y;A.dir=Math.abs(dx)>=Math.abs(dy)?(dx>0?16:32):(dy>0?128:64);A.hold=3;setAuto(A.dir);return}
+ if(A.phase==='probe'){
+  // pulsamos una dirección y miramos qué responde: el cursor del mapa, la mano de un menú o nada.
+  // Antes de pulsar, observamos 3 fotogramas para descartar sprites que se mueven solos (chispas, etc.)
+  A.pf++;
+  if(A.pf<=3){if(A.pf===3){const now=sprites();A.anim=new Set(now.filter(a=>!A.s0.some(b=>b.tile===a.tile&&Math.abs(b.x-a.x)<=6&&b.y===a.y)).map(a=>a.tile));A.s0=now}return}
+  setAuto(A.pf<=6?A.dir:0);
+  const m=mem();
+  if(m.curX!==A.m0.curX||m.curY!==A.m0.curY){setAuto(0);if(A.tx==null){stop();return}startMove(A.tx,A.ty,A.btn);return}
+  if(A.pf>=8){const mv=findMoved(A.s0.filter(b=>!A.anim.has(b.tile)),sprites().filter(a=>!A.anim.has(a.tile)));
+   if(mv&&A.cand&&A.cand.tile===mv.tile&&A.cand.y===mv.y){const old=A.s0.find(b=>b.tile===mv.tile&&Math.abs(b.x-mv.x)<=6);hand={tile:mv.tile,x:mv.x,step:16};setAuto(0);startMenu(A.py,true,old?old.y:null,A.dir,A.px);if(auto&&old&&Math.abs(A.py-(old.y+handOff(old)))<=7)auto.confirm=true;return}
+   A.cand=mv}
+  if(A.pf>=24){setAuto(0);lastTalk=performance.now();startPress(0)} // nada respondió (por ejemplo, un diálogo): A para avanzar
+  return}
+ if(A.phase==='menu'){
+  const h=handNow(A.px);
+  if(!h){stop();return}
+  if(A.hold>0){A.hold--;setAuto(A.hold>0?A.dir:0);if(!A.hold){A.stable=0;A.lastY=-999;A.minWait=(A.dir===16||A.dir===32)?12:6}return}
+  // esperar a que la mano deje de deslizarse (en horizontal oscila, así que se da un margen fijo)
+  if(A.minWait>0){A.minWait--;return}
+  if(h.y===A.lastY)A.stable++;else{A.stable=0;A.lastY=h.y}
+  if(A.stable<3)return;
+  const y=h.y,x=h.x,vert=A.dir===64||A.dir===128;
+  if(A.prev!=null&&A.dir){
+   if(vert){const d=y-A.prev.y;const wrapped=(A.dir===128&&d<0)||(A.dir===64&&d>0);
+    if(!wrapped&&Math.abs(d)>=8&&Math.abs(d)<=40)hand.step=Math.abs(d);
+    // si la lista dio la vuelta por tocar fuera de ella, deshacerla y quedarse en el extremo (salvo en la primera prueba)
+    if(wrapped&&A.it>1&&!A.probeMove){if(A.undo){stop();return}A.undo=true;A.dir=A.dir===128?64:128;A.prev={x,y};A.hold=3;setAuto(A.dir);return}
+    if(A.undo){stop();return}}
+   else{const d=x-A.prev.x;if(Math.abs(d)<10||(A.dir===16&&d<0)||(A.dir===32&&d>0))A.noX=true;else A.stepX=Math.abs(d)}
+  }
+  A.probeMove=false;
+  const step=hand.step||16,err=A.ty-(y+handOff(h)),errX=A.px==null?0:A.px-(x+24);
+  if(++A.it>16){stop();return}
+  let dir=0;
+  if(Math.abs(err)>step*0.45)dir=err>0?128:64;
+  else if(!A.noX&&Math.abs(errX)>Math.max(20,(A.stepX||40)*0.6))dir=errX>0?16:32;
+  if(!dir){if(A.it===1||A.confirm)startPress(0);else stop();return}
+  // si va y vuelve, no hay una opción exacta bajo el dedo: parar
+  if(A.lastV&&(dir===64||dir===128)&&dir!==A.lastV&&++A.flips>=2){stop();return}
+  if(dir===64||dir===128)A.lastV=dir;
+  A.dir=dir;A.prev={x,y};A.hold=3;setAuto(dir);return}
+ // fase 'move': llevar el cursor del mapa a la casilla
+ const m=mem();
+ if(m.curX!==A.lx||m.curY!==A.ly){A.lx=m.curX;A.ly=m.curY;A.still=0;A.stuck=0}else A.still++;
+ const valid=Math.abs(m.dispX-m.curX*16)<=32&&Math.abs(m.dispY-m.curY*16)<=32;
+ const idle=valid?(m.dispX===m.curX*16&&m.dispY===m.curY*16):A.still>=8;
+ const dx=A.tx-m.curX,dy=A.ty-m.curY;
+ // al llegar: esperar a que el cursor se quede quieto unos fotogramas y entonces pulsar
+ if(!dx&&!dy){setAuto(0);if(idle&&A.hold<=0){if(++A.settle>=4){if(A.btn<0)stop();else startPress(A.btn)}}else{A.hold--;A.settle=0}return}
+ A.settle=0;
+ let k=0;if(dx>0)k|=16;else if(dx<0)k|=32;if(dy>0)k|=128;else if(dy<0)k|=64;
+ if(++A.stuck>45){stop();return} // el cursor no responde
+ if(Math.abs(dx)>2||Math.abs(dy)>2){setAuto(k);return}
+ if(A.hold>0){A.hold--;setAuto(A.hold>0?k:0);return}
+ if(idle){setAuto(k);A.hold=3}else setAuto(0);
+}
+// Menú: cada fila mide 16 px; la mano está a la izquierda de la opción elegida
+// distancia entre el cursor del menú y el centro de la opción, medida en el juego para cada tipo de cursor
+const HAND_OFFS={92:27};function handOff(h){if(hand&&HAND_OFFS[hand.tile]!=null)return HAND_OFFS[hand.tile];return Math.round(((h&&h.h)||16)/2)}
+function startMenu(py,moved,prev,dir,px){const h=handNow(px);if(!h){stop();return}auto={phase:'menu',ty:py,px:px==null?null:px,it:moved?1:0,hold:0,stable:0,lastY:-999,prev:moved&&prev!=null?{x:h.x,y:prev}:null,dir:moved?(dir||0):0,probeMove:!!moved,flips:0,lastV:0,f:0}}
+
+// ---- Toques sobre la pantalla del juego ----
+function tileAt(p,m){return{tx:Math.floor((p.x+m.camX)/16),ty:Math.floor((p.y+m.camY)/16)}}
+function tapAt(p,btn){
+ if(!tapOn||!running||!gba)return;
+ const m=mem();let tx=null,ty=null;
+ if(mapOk(m)){const t=tileAt(p,m);if(t.tx>=0&&t.ty>=0&&t.tx<m.mapW&&t.ty<m.mapH){tx=t.tx;ty=t.ty}}
+ // eligiendo objetivo: cambiar al enemigo tocado y atacar solo si es ese
+ if(tx!=null&&targetTile()){auto={phase:'target',tx,ty,btn:btn===8?8:0,tries:0,hold:0,w:0,dir:0,f:0};return}
+ // si se ven las esquinas del cursor del mapa, estamos en el mapa: no hace falta tantear
+ if(tx!=null&&(btn===8||cursorVisible())){startMove(tx,ty,btn);return}
+ // ¿hay un menú abierto que ya conocemos? Entonces el toque elige opción (y el segundo toque confirma)
+ if(btn===0&&handNow(p.x)){startMenu(p.y,false,null,0,p.x);return}
+ // seguimos en un diálogo (hace poco que un toque solo avanzó texto): A al instante
+ if(btn===0&&performance.now()-lastTalk<6000){lastTalk=performance.now();startPress(0);return}
+ let dir;
+ if(tx!=null&&ty!==m.curY)dir=ty>m.curY?128:64;
+ else if(tx!=null&&tx!==m.curX)dir=tx>m.curX?16:32;
+ else dir=(mapOk(m)&&m.curY>=m.mapH-1)?64:128;
+ auto={phase:'probe',dir,pf:0,m0:m,s0:sprites(),tx,ty,btn,py:p.y,px:p.x,f:0};
+}
+let tapT=0,tapPos=null,longFired=false,dragging=false;
+function gbaPoint(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*240,y:(e.clientY-r.top)/r.height*160}}
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();tapPos=gbaPoint(e);longFired=false;dragging=false;clearTimeout(tapT);tapT=setTimeout(()=>{if(dragging)return;longFired=true;tapAt(tapPos,8);if(navigator.vibrate)try{navigator.vibrate(15)}catch(_){}} ,450)},{passive:false});
+canvas.addEventListener('pointermove',e=>{
+ if(!tapPos)return;const p=gbaPoint(e);
+ if(!dragging&&Math.hypot(p.x-tapPos.x,p.y-tapPos.y)>8){dragging=true;clearTimeout(tapT)}
+ // arrastrar: el cursor sigue al dedo y la cámara sigue al cursor
+ if(dragging&&tapOn&&running&&!handNow()){const m=mem();if(!mapOk(m))return;const t=tileAt(p,m);const tx=Math.max(0,Math.min(m.mapW-1,t.tx)),ty=Math.max(0,Math.min(m.mapH-1,t.ty));if(auto&&auto.phase==='move'){auto.tx=tx;auto.ty=ty;auto.f=0;auto.stuck=0}else startMove(tx,ty,-1)}
+});
+// Un toque = A (con un pequeño retraso para detectar el doble toque); dos toques seguidos = B
+const DOUBLE_MS=250;let pendT=0,pending=null;
+canvas.addEventListener('pointerup',()=>{clearTimeout(tapT);
+ if(tapPos&&!longFired&&!dragging){
+  if(pending){clearTimeout(pendT);pending=null;if(tapOn&&running)startPress(1)}
+  else{pending=tapPos;pendT=setTimeout(()=>{const p=pending;pending=null;if(p)tapAt(p,0)},DOUBLE_MS)}
+ }
+ tapPos=null;dragging=false});
+canvas.addEventListener('pointercancel',()=>{clearTimeout(tapT);tapPos=null;dragging=false});
+
+// ---- Guardado rápido (estado completo de la consola) ----
+function snapState(){
+ const c=gba.cpu,rp=gba.video.renderPath,irq=gba.irq;
+ const cpu=c.freeze();cpu.execMode=c.execMode;
+ const video=gba.video.freeze();delete video.renderPath;
+ return{v:1,code,time:Date.now(),cpu,
+  ewram:gba.mmu.memory[2].buffer.slice(0),iwram:gba.mmu.memory[3].buffer.slice(0),
+  io:gba.io.registers.slice(0),
+  irq:{enable:irq.enable,enabledIRQs:irq.enabledIRQs,interruptFlags:irq.interruptFlags,nextEvent:irq.nextEvent,springIRQ:irq.springIRQ,timersEnabled:irq.timersEnabled,dma:irq.dma.map(d=>({...d})),timers:irq.timers.map(t=>({...t}))},
+  video,vram:rp.vram.buffer.slice(0),oam:rp.oam.buffer.slice(0),pal:[rp.palette.colors[0].slice(),rp.palette.colors[1].slice()],
+  shot:shot()};
+}
+function shot(){try{const c=document.createElement('canvas');c.width=120;c.height=80;c.getContext('2d').drawImage(canvas,0,0,120,80);return c.toDataURL('image/jpeg',.7)}catch(e){return''}}
+function restoreState(s){
+ const c=gba.cpu,rp=gba.video.renderPath,irq=gba.irq,io=gba.io,A=gba.audio;
+ const delta=s.cpu.cycles-c.cycles;
+ c.defrost(s.cpu);c.switchExecMode(s.cpu.execMode);c.instruction=null;
+ gba.mmu.memory[2].replaceData(s.ewram.slice(0));gba.mmu.memory[3].replaceData(s.iwram.slice(0));
+ Object.assign(irq,{enable:s.irq.enable,enabledIRQs:s.irq.enabledIRQs,interruptFlags:s.irq.interruptFlags,nextEvent:s.irq.nextEvent,springIRQ:s.irq.springIRQ,timersEnabled:s.irq.timersEnabled});
+ s.irq.dma.forEach((d,i)=>Object.assign(irq.dma[i],d));s.irq.timers.forEach((t,i)=>Object.assign(irq.timers[i],t));
+ // registros: se reescriben los de vídeo para que el dibujado se reconfigure
+ io.registers.set(s.io);
+ for(let a=0;a<=io.BLDY;a+=2){if(a===6)continue;try{io.store16(a,s.io[a>>1])}catch(e){}}
+ try{io.store16(io.WAITCNT,s.io[io.WAITCNT>>1])}catch(e){}
+ try{io.store16(0x80,s.io[0x40]);io.store16(0x82,s.io[0x41]&~0x8800);io.store16(0x84,s.io[0x42])}catch(e){}
+ io.registers.set(s.io);
+ gba.video.defrost(s.video);
+ rp.vram.buffer.set(s.vram);
+ for(let i=0;i<s.oam.length;i++)rp.oam.store16(i<<1,s.oam[i]);
+ for(let i=0;i<256;i++){rp.palette.store16(i<<1,s.pal[0][i]);rp.palette.store16(0x200|(i<<1),s.pal[1][i])}
+ // el sonido cuenta el tiempo en ciclos: se reprograma todo desde el momento cargado
+ const cy=c.cycles,TK=['raise','lower','nextStep','nextSweep','next','end'];
+ A.nextEvent=cy;A.nextSample=cy;A.channel3Next=cy;A.channel3End=cy;
+ for(const ch of[...(A.squareChannels||[]),A.channel4])if(ch)for(const k of TK)if(typeof ch[k]==='number')ch[k]=cy;
+ hand=null;stop();
+}
+async function saveSlot(n){if(!romBuf)return;try{const s=snapState();await idbPut('state-'+code+'-'+n,s);toast('Guardado en la ranura '+n);paintSlots()}catch(e){console.error(e);toast('No se pudo guardar el estado.')}}
+async function loadSlot(n){if(!romBuf)return;const s=await idbGet('state-'+code+'-'+n);if(!s){toast('La ranura '+n+' está vacía.');return}try{restoreState(s);wasRunning=true;closeMenu();toast('Estado cargado')}catch(e){console.error(e);toast('No se pudo cargar. Reinicia el juego desde el menú.',5000)}}
+async function paintSlots(){const el=$('slots');let h='';for(let n=1;n<=3;n++){const s=romBuf?await idbGet('state-'+code+'-'+n):null;const t=s?new Date(s.time).toLocaleString('es',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'vacía';h+='<div class="slot">'+(s&&s.shot?'<img alt="" src="'+s.shot+'">':'<div class="noimg"></div>')+'<div class="sl"><b>Ranura '+n+'</b><small>'+t+'</small></div><button data-save="'+n+'">Guardar</button><button data-load="'+n+'"'+(s?'':' disabled')+'>Cargar</button></div>'}el.innerHTML=h}
+$('slots').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.save)saveSlot(+b.dataset.save);if(b.dataset.load)loadSlot(+b.dataset.load)};
+
+// ---- Pantalla grande ----
+let big=store.get('big',false);
+function applyBig(){document.body.classList.toggle('bigscr',big);$('bigBtn').classList.toggle('on',big)}
+$('bigBtn').onclick=()=>{big=!big;store.set('big',big);applyBig()};
+applyBig();
+
+// ---- Avance rápido ----
+const ffBtn=$('ff'),spd=$('spd');
+function paintSpd(){spd.textContent=fastNow?('x'+ffSpeed+(ff?'':' auto')):''}
+function setFF(v){ff=v;ffBtn.classList.toggle('on',ff)}
+ffBtn.onclick=()=>setFF(!ff);
+
+// ---- Pantalla de inicio ----
+$('loadBtn').onclick=()=>{unlockAudio();$('romFile').click()};
+$('romFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.zip$/i.test(f.name)){toast('Descomprime el .zip y elige el archivo .gba.');return}boot(await f.arrayBuffer(),false)};
+function unlockAudio(){try{gba.audio.context&&gba.audio.context.resume()}catch(e){}}
+(async()=>{const r=await idbGet('rom');if(r&&r.buf){const c=$('cont');c.hidden=false;c.textContent='Continuar: '+(r.code&&r.code.startsWith('BE8')?'Sacred Stones':(r.title||'última ROM'));c.onclick=()=>{unlockAudio();boot(r.buf,true)}}})();
+
+// ---- Menú ----
+const sheet=$('sheet'),back=$('back');let wasRunning=false;
+function openMenu(){wasRunning=running;pause();back.style.display='block';sheet.classList.add('open');paintSeg();paintSlots()}
+function closeMenu(){sheet.classList.remove('open');back.style.display='none';if(wasRunning)run()}
+$('menuBtn').onclick=openMenu;back.onclick=closeMenu;$('closeBtn').onclick=closeMenu;
+function paintSeg(){document.querySelectorAll('#afSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===autoFF));document.querySelectorAll('#infoSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===infoOn));document.querySelectorAll('#tapSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===tapOn));document.querySelectorAll('#dbgSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===dbgOn));document.querySelectorAll('#ffSeg button').forEach(b=>b.classList.toggle('sel',+b.dataset.v===ffSpeed));document.querySelectorAll('#sndSeg button').forEach(b=>b.classList.toggle('sel',(b.dataset.v==='1')===sound))}
+$('ffSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;ffSpeed=+b.dataset.v;store.set('ff',ffSpeed);paintSpd();paintSeg()};
+$('sndSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;sound=b.dataset.v==='1';store.set('snd',sound);if(sound)unlockAudio();paintSeg()};
+function restart(save){gba.setRom(romBuf.slice(0));if(save)gba.setSavedata(save);}
+$('afSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;autoFF=b.dataset.v==='1';store.set('autoff',autoFF);paintSeg()};
+$('infoSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;infoOn=b.dataset.v==='1';store.set('info',infoOn);if(!infoOn)infoEl.textContent='';paintSeg()};
+$('tapSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;tapOn=b.dataset.v==='1';store.set('tap',tapOn);paintSeg()};
+$('dbgSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;dbgOn=b.dataset.v==='1';store.set('dbg',dbgOn);applyDbg();paintSeg()};
+$('resetBtn').onclick=()=>{if(!romBuf)return;flushSave();restart(gba.mmu.save&&gba.mmu.save.buffer.slice(0));wasRunning=true;closeMenu();toast('Juego reiniciado')};
+$('romBtn').onclick=()=>{closeMenu();pause();romBuf=null;$('start').style.display='flex'};
+$('savImp').onclick=()=>$('savFile').click();
+$('savFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!romBuf)return;replaceSave(await f.arrayBuffer())};
+$('savCopy').onclick=async()=>{if(!gba||!gba.mmu.save){toast('Todavía no hay partida guardada.');return}flushSave();const s=gba.encodeBase64(gba.mmu.save.view);$('savText').value=s;try{await navigator.clipboard.writeText(s);toast('Partida copiada. Guárdala en Notas o donde quieras.')}catch(e){$('savText').select();toast('Selecciona el texto de abajo y cópialo.')}};
+$('savPaste').onclick=()=>{const s=$('savText').value.replace(/\s+/g,'');if(!s||!romBuf){toast('Pega primero el texto de una partida.');return}try{replaceSave(gba.decodeBase64(s))}catch(e){toast('Ese texto no es una partida válida.')}};
+function replaceSave(buf){if(!buf||buf.byteLength<512){toast('Ese archivo no parece una partida.');return}restart(buf);gba.storeSavedata();wasRunning=true;closeMenu();toast('Partida cargada. El juego se reinició con ella.')}
+
+// ---- Pausa automática al salir de la app ----
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(running){pause();wasRunning=true}}else if(wasRunning&&romBuf&&!sheet.classList.contains('open')){wasRunning=false;run()}});
+window.addEventListener('pagehide',flushSave);
+// acceso para pruebas y diagnóstico
+window.FireGBA={get gba(){return gba},mem,play,sprites,targetTile,cursorVisible,get auto(){return auto},get hand(){return hand},get running(){return running}};
+applyDbg();
+}
+</script>
+</body>
+</html>

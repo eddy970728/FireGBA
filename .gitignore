@@ -1,0 +1,15 @@
+# Nunca subir ROMs ni partidas (el repositorio es público)
+*.gba
+*.zip
+*.sav
+*.ss*
+
+# Salidas de las pruebas
+tests/out/
+tests/cmd.py
+tests/cmd.tmp
+tests/out.txt*
+tests/server.log
+
+__pycache__/
+.DS_Store

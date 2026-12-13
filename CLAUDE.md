@@ -1,0 +1,25 @@
+# FireGBA — notas para desarrollar
+
+Proyecto personal de Eddy: emulador GBA en HTML/JS para móvil, pensado para Fire Emblem: The Sacred Stones (FE8). Todo en español (interfaz, comentarios, commits).
+
+## Flujo
+
+- Editar `src/app.html` (nunca `dist/` a mano) y ejecutar `python3 tools/build.py`.
+- `dist/index.html` también se publica como artifact de claude.ai «FireGBA» (slug `413cd5ba-ad43-4777-a8e6-dfae5a610eab`).
+- El repositorio es público: **nunca** subir ROMs ni partidas (`.gitignore` los excluye).
+- Probar con la ROM real (ver README, `tests/`): los toques se simulan con el ratón sobre el canvas, igual que en el móvil.
+
+## Datos del juego (FE8, versión europea BE8P; mismas direcciones que la US)
+
+- `gBmSt` 0x0202BCB0: cámara px +0x0C/+0x0E, cursor (casillas) +0x14/+0x16, cursor en px +0x20/+0x22.
+- `gPlaySt` 0x0202BCF0: oro +0x08 (u32), capítulo +0x0E, fase +0x0F (0 jugador, 0x40 aliados, 0x80 enemigo), turno +0x10.
+- Tamaño del mapa 0x0202E4D4 (s16 ancho, alto).
+- Unidades: tabla en 0x0202BE4C, 0x48 bytes cada una (azules 0–61, rojas desde 62): x +0x10, y +0x11, PV máx +0x12, PV +0x13, estado +0x0C.
+- Sprites: tile 2 = esquinas del cursor del mapa (visible solo cuando el mapa acepta órdenes); tile 36 = cursor de elegir objetivo/intercambio; tile 0 = mano de los menús del juego (el dedo apunta a hand.y + altura/2); tile 92 = adornos del menú del título (+27 px).
+- Guardado en el cartucho: SRAM (`SRAM_F_V103`).
+
+## Núcleo (GBA.js) — cuidado
+
+- Sus `freeze/defrost` estaban incompletos: el guardado rápido propio está en `snapState/restoreState` de `src/app.html`.
+- Al restaurar un estado hay que reprogramar los tiempos del sonido al ciclo actual; si no, `audio.updateTimers` entra en recursión y el emulador se cuelga.
+- La pila de toques vive en `autoStep()` (fases `move`, `target`, `probe`, `menu`, `press`) y se ejecuta fotograma a fotograma.
