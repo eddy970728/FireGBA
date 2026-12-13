@@ -11401,7 +11401,15 @@ ffBtn.onclick=()=>setFF(!ff);
 // ---- Pantalla de inicio ----
 $('loadBtn').onclick=()=>{unlockAudio();$('romFile').click()};
 $('romFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(/\.zip$/i.test(f.name)){toast('Descomprime el .zip y elige el archivo .gba.');return}boot(await f.arrayBuffer(),false)};
-function unlockAudio(){try{gba.audio.context&&gba.audio.context.resume()}catch(e){}}
+// iPhone: por defecto el sonido web se apaga con el interruptor de silencio. «playback» lo hace sonar como un juego.
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+function unlockAudio(){
+ try{const c=gba.audio.context;if(c&&c.state!=='running'&&(!romBuf||(running&&sound&&!fastNow)))c.resume().catch(()=>{})}catch(e){}
+ // truco para iPhones sin audioSession: un audio HTML silencioso activa la sesión de reproducción
+ try{if(!unlockAudio.el){const a=document.createElement('audio');a.setAttribute('playsinline','');a.loop=true;a.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';unlockAudio.el=a}if(unlockAudio.el.paused)unlockAudio.el.play().catch(()=>{})}catch(e){}
+}
+// el sonido solo puede arrancar dentro de un toque: se intenta en cada toque hasta que funcione
+['pointerdown','touchend','keydown'].forEach(t=>window.addEventListener(t,()=>{if(gba&&gba.audio&&gba.audio.context&&gba.audio.context.state!=='running')unlockAudio()},{capture:true,passive:true}));
 (async()=>{const r=await idbGet('rom');if(r&&r.buf){const c=$('cont');c.hidden=false;c.textContent='Continuar: '+(r.code&&r.code.startsWith('BE8')?'Sacred Stones':(r.title||'última ROM'));c.onclick=()=>{unlockAudio();boot(r.buf,true)}}})();
 
 // ---- Menú ----
@@ -11463,8 +11471,14 @@ const snd={};
  js.connect=d=>oc(d===ctx.destination?snd.filter:d);
  js.disconnect=d=>{try{od(d===ctx.destination?snd.filter:d)}catch(e){}};
  const orig=A.audioProcess;let lastL=0,lastR=0;
+ // Ojo: un solo NaN deja el filtro paso bajo roto y mudo para siempre. Antes de cargar la ROM el núcleo
+ // aún no tiene frecuencia de muestreo y su audioProcess original devuelve NaN: se sustituye por silencio,
+ // y toda salida se limpia de valores no válidos.
+ function clean(e){for(let c=0;c<2;c++){const d=e.outputBuffer.getChannelData(c);for(let i=0;i<d.length;i++){const v=d[i];if(v!==v||v>4||v<-4)d[i]=0}}}
+ function silence(e){e.outputBuffer.getChannelData(0).fill(0);e.outputBuffer.getChannelData(1).fill(0)}
  A.audioProcess=function(e){
-  if(!hqOn||!this.masterEnable||!this.sampleRate||!this.buffers)return orig.call(this,e);
+  if(!this.sampleRate||!this.buffers||!this.maxSamples){silence(e);return}
+  if(!hqOn||!this.masterEnable){try{orig.call(this,e)}catch(err){silence(e)}clean(e);return}
   const L=e.outputBuffer.getChannelData(0),R=e.outputBuffer.getChannelData(1),n=L.length;
   const max=this.maxSamples,mask=max-1,b0=this.buffers[0],b1=this.buffers[1];
   const base=this.sampleRate/this.context.sampleRate,target=n*base*1.5;
@@ -11479,7 +11493,8 @@ const snd={};
    R[i]=lastR=b1[k]+(b1[j]-b1[k])*f;
    o+=ratio;if(o>=max)o-=max;avail-=ratio;
   }
-  this.outputPointer=o;
+  if(!(o>=0&&o<max))o=0;if(lastL!==lastL)lastL=0;if(lastR!==lastR)lastR=0;
+  this.outputPointer=o;clean(e);
  };
  applyHQ();
 })();

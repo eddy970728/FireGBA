@@ -1,6 +1,6 @@
 // FireGBA: funciona sin conexión una vez abierto. La ROM, las partidas y la música
 // no pasan por aquí: viven en IndexedDB del navegador.
-const VERSION = 'firegba-b526f90112';
+const VERSION = 'firegba-b70218efdd';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
