@@ -535,7 +535,17 @@ function applyHQ(){if(!snd.filter)return;snd.filter.frequency.value=hqOn?9500:20
 // El juego guarda la canción que suena en gSoundSt (0x02024E5C): ID en +0x04, «sonando» en +0x06.
 // Cuando hay un remaster de esa canción, se silencian las pistas de los reproductores de música
 // del motor m4a (volX = 0) y suena el archivo. Los efectos de sonido siguen saliendo del juego.
-const SOUNDST=0x02024E5C,BGM_PLAYERS=[0x03006440,0x03006650],M4A_IDENT=0x68736D53;
+const SOUNDST=0x02024E5C,M4A_IDENT=0x68736D53;
+// Reproductores de música del motor m4a. En la versión USA están en 0x03006440 y 0x03006650; en la europea (BE8P),
+// 16 bytes más adelante (0x03006450 y 0x03006660). Se buscan por la firma del motor (+0x34) y por tener 8 pistas.
+let BGM_PLAYERS=null;
+function findBgmPlayers(){
+ const v=gba.mmu.memory[3].view,found=[];
+ for(let o=0;o+0x38<=v.byteLength;o+=4){if((v.getUint32(o+0x34,true)>>>0)===M4A_IDENT&&v.getUint8(o+0x08)===8)found.push(0x03000000+o)}
+ const pick=(us)=>found.find(a=>a===us)||found.find(a=>a===us+0x10);
+ const list=[pick(0x03006440),pick(0x03006650)].filter(Boolean);
+ return list.length?list:found.slice(0,2);
+}
 const SONGS={1:'The Valiant',2:'Main Theme (Extended)',3:'Prologue',4:'The Beginning',5:'Treasured Memories',6:'Grim Journey',7:'Ties of Friendship',8:'Ray of Hope',9:'Distant Roads',10:'Rise Above',11:'Follow Me',12:'Determination',13:'Truth, Despair and Hope',14:'Land of Promise',15:'Binding Vow',16:'Grasp at Victory',17:"Shadows Approach",18:'Confront the Past',19:'Shadow of the Enemy',20:'Assault',21:'From the Darkness',22:'Twisted Shadows (A)',23:'Twisted Shadows (B)',24:'Envoy from the Dark',25:'Attack',26:'Defense',27:'The Battle Must Be Won',28:'Powerful Foe',29:"The Prince's Despair",30:'Return of the Demon King',31:'Sacred Strength',32:'Tethys',33:'Healing',34:'Curing',35:'To a Higher Place',36:'Advance',37:'Tension',38:'Raid',39:'Reunion',40:'Indignation',41:'Sorrow',42:'Laughter',43:'Legacy',44:'Lyon',45:'Lost Heart',46:'Solve the Riddle',47:'Lights in the Dark',48:'Comrades',49:'Victory',50:'Into the Shadow of Victory',51:'Main Theme (Reprise)',52:'Combat Preparation',53:'Shops',54:'Armories',55:'Bonds',56:'Colosseum Entrance',57:'In the Colosseum',58:'Colosseum Victory',59:'Colosseum Defeat',60:'Victory Song (A)',61:'Victory Song (B)',62:'Game Over',63:"In Sorrow's Shroud",64:'Records',65:'Victory and the Future',66:'Fly with the Breeze',67:'Main Theme',68:'Lyon (Organ Arrangement)',69:'The Final Battle',70:'Epilogue'};
 const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
 // otros nombres con los que circulan algunas canciones
@@ -569,6 +579,7 @@ async function decodeTrack(t){
 // silenciar o devolver el volumen a las pistas de música del juego
 function m4aU8(a){return gba.mmu.loadU8(a)}function m4aU32(a){return gba.mmu.load32(a)>>>0}
 function muteGameMusic(on){
+ if(!BGM_PLAYERS||!BGM_PLAYERS.length)BGM_PLAYERS=findBgmPlayers();
  for(const p of BGM_PLAYERS){
   if(m4aU32(p+0x34)!==M4A_IDENT)continue; // no es un reproductor m4a: no tocar nada
   const tracks=m4aU32(p+0x2C),cnt=Math.min(16,m4aU8(p+0x08));
@@ -696,14 +707,16 @@ $('musList').onchange=async e=>{const s=e.target.closest('select');if(!s)return;
  for(const o of mus.list.filter(o=>o!==t&&id&&o.id===id))removeEntry(o.key); // una sola pista por canción
  t.id=id;if(mus.cur&&mus.cur.key===t.key)stopTrack();await saveMusicIndex();paintMusic()};
 $('musList').onclick=async e=>{const b=e.target.closest('button[data-del]');if(!b)return;removeEntry(b.dataset.del);await saveMusicIndex();paintMusic()};
-$('musClear').onclick=async()=>{if(!mus.list.length)return;if(!confirm('¿Borrar todas las pistas remasterizadas?'))return;for(const t of mus.list)idbPut('music-'+t.audio,null);mus.list=[];mus.decoded.clear();stopTrack();await saveMusicIndex();paintMusic()};
+// la página no permite ventanas de confirmación: se pide un segundo toque
+let clearArm=0;
+$('musClear').onclick=async()=>{if(!mus.list.length)return;if(Date.now()-clearArm>4000){clearArm=Date.now();toast('Toca otra vez «Borrar todas» para confirmar.');return}clearArm=0;for(const t of mus.list)idbPut('music-'+t.audio,null);mus.list=[];mus.decoded.clear();stopTrack();await saveMusicIndex();paintMusic()};
 $('musVol').oninput=e=>{musVol=+e.target.value/100;store.set('musvol',musVol);applyMusVol()};
 $('hqSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;hqOn=b.dataset.v==='1';store.set('hq',hqOn);applyHQ();paintSeg()};
 $('remSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;remOn=b.dataset.v==='1';store.set('rem',remOn);paintSeg()};
 loadMusicIndex();
 
 // acceso para pruebas y diagnóstico
-window.FireGBA={get gba(){return gba},mem,play,sprites,targetTile,cursorVisible,get auto(){return auto},get hand(){return hand},get running(){return running},guessSong,muteGameMusic,_dev:{mus,decodeTrack,playTrack,scheduleLoop,stopTrack,snd},get music(){return{list:mus.list,cur:mus.cur&&{id:mus.cur.id,key:mus.cur.key},muted:mus.muted,songId:romBuf?ew().getUint16((SOUNDST+4)&0x3FFFF,true):null}}};
+window.FireGBA={get gba(){return gba},mem,play,sprites,targetTile,cursorVisible,get auto(){return auto},get hand(){return hand},get running(){return running},guessSong,muteGameMusic,_dev:{mus,decodeTrack,playTrack,scheduleLoop,stopTrack,snd},get music(){return{players:BGM_PLAYERS&&BGM_PLAYERS.map(a=>a.toString(16)),list:mus.list,cur:mus.cur&&{id:mus.cur.id,key:mus.cur.key},muted:mus.muted,songId:romBuf?ew().getUint16((SOUNDST+4)&0x3FFFF,true):null}}};
 applyDbg();
 }
 </script>
